@@ -105,7 +105,8 @@ function gatePj() {
   f.onsubmit = async e => {
     e.preventDefault(); const d = pjData(f);
     if (d.nombre.length < 2) { $('#gpjerr').textContent = 'Escribí el nombre del personaje.'; return; }
-    const { error } = await sb.from('personajes').insert({ ...d, dueno: S.user.id, principal: true });
+    const cl = await sb.rpc('reclamar_personaje', { p_nombre: d.nombre, p_clase: d.clase, p_spec: d.spec, p_rol: d.rol });
+    const { error } = cl.data ? { error: null } : await sb.from('personajes').insert({ ...d, dueno: S.user.id, principal: true });
     if (error) { $('#gpjerr').textContent = /duplicate|unique/i.test(error.message) ? 'Ese personaje ya está cargado por otra cuenta. Hablá con un officer.' : error.message; return; }
     await loadMe(); enter();
   };
@@ -159,7 +160,9 @@ function renderCuenta() {
   const f = $('#pjf'); wirePjForm(f);
   f.onsubmit = async e => {
     e.preventDefault(); const d = pjData(f); if (d.nombre.length < 2) return err($('#pjmsg'), 'Escribí el nombre.');
-    const q = S.editPj ? sb.from('personajes').update(d).eq('id', S.editPj) : sb.from('personajes').insert({ ...d, dueno: S.user.id, principal: false });
+    let q;
+    if (S.editPj) q = sb.from('personajes').update(d).eq('id', S.editPj);
+    else { const cl = await sb.rpc('reclamar_personaje', { p_nombre: d.nombre, p_clase: d.clase, p_spec: d.spec, p_rol: d.rol }); q = cl.data ? Promise.resolve({ error: null }) : sb.from('personajes').insert({ ...d, dueno: S.user.id, principal: false }); }
     const { error } = await q; if (error) return err($('#pjmsg'), /unique/i.test(error.message) ? 'Ese nombre ya está cargado.' : error);
     S.editPj = null; await loadMe(); refreshNav(); renderCuenta();
   };
@@ -282,6 +285,15 @@ async function loadBis() {
     const { count } = await sb.from('bis').select('id', { count: 'exact', head: true }).eq('personaje_id', pj.id);
     if (!count) await sb.from('bis').insert(rowsFromStatic(st, pj));
   }
+  if (isAdmin()) {
+    const { data: all } = await sb.from('personajes').select('id, nombre');
+    const SPEC = { Resto: 'Restoration', Tanque: 'Feral', Shadow: 'Shadow' };
+    for (const st of staticPlayers()) {
+      if ((all || []).some(p => sameName(st.n, p.nombre))) continue;
+      const { data: np, error } = await sb.from('personajes').insert({ nombre: st.n, clase: st.cls, spec: SPEC[st.spec] || null, rol: st.rol || 'dps', dueno: null, principal: false }).select().single();
+      if (!error && np) await sb.from('bis').insert(rowsFromStatic(st, np));
+    }
+  }
   const [{ data: pjs }, { data: rows }] = await Promise.all([
     sb.from('personajes').select('id, dueno, nombre, clase, spec, rol').order('nombre'),
     sb.from('bis').select('*').order('creado')
@@ -306,7 +318,7 @@ function bisPlayers() {
     const rows = S.bis.rows.filter(r => r.personaje_id === pj.id); if (!rows.length) continue;
     const st = staticPlayers().find(x => sameName(x.n, pj.nombre)); if (st) usedStatic.add(st.id);
     out.push({
-      id: st ? st.id : 'pj-' + pj.id.slice(0, 8), pjId: pj.id, dueno: pj.dueno, n: pj.nombre, cls: pj.clase, spec: pj.spec || '', rol: pj.rol, col: CC[pj.clase] || '#fff',
+      id: st ? st.id : 'pj-' + pj.id.slice(0, 8), pjId: pj.id, dueno: pj.dueno, sinCuenta: !pj.dueno, n: pj.nombre, cls: pj.clase, spec: pj.spec || '', rol: pj.rol, col: CC[pj.clase] || '#fff',
       items: rows.map(r => { const d = itemInfo(r.item, r); if (r.raid && r.raid !== 'otra') { d.raid = RAIDN[r.raid] || d.raid; d.boss = orderBoss(d.raid, r.boss || d.boss); } return { ...d, piece: r.slot || null, ench: r.ench || d.ench || null }; })
     });
   }
@@ -591,7 +603,13 @@ async function ofCuentas() {
     + '<div class="tw"><table><thead><tr><th>Discord</th><th>Personajes</th><th>Rango</th><th>Alta</th></tr></thead><tbody>' + per.map(p => '<tr><td>' + esc(p.discord_nombre) + '</td><td>' + pjs.filter(x => x.dueno === p.id).map(x => pjh(x) + ' <span class="mute small">' + esc(x.spec) + '</span>').join('<br>') + '</td><td>'
       + (isAdmin() && p.id !== S.user.id ? '<select data-rango="' + p.id + '" aria-label="Rango de ' + esc(p.discord_nombre) + '">' + Object.entries(RANGO).map(([k, v]) => '<option value="' + k + '"' + (k === p.rango ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>' : '<span class="tag">' + RANGO[p.rango] + '</span>')
       + '</td><td class="small mute">' + fdts(p.creado) + '</td></tr>').join('') + '</tbody></table></div>' + (isAdmin() ? '' : '<p class="mute small">Los rangos solo los cambia un admin.</p>') + '<div id="ofmsg"></div>';
-  el.onchange = async e => { const s = e.target.closest('[data-rango]'); if (!s) return; const { error } = await sb.from('perfiles').update({ rango: s.value }).eq('id', s.dataset.rango); if (error) return err($('#ofmsg'), error); ofCuentas(); };
+  const sueltos = pjs.filter(x => !x.dueno);
+  if (sueltos.length) el.insertAdjacentHTML('beforeend', '<h2>Personajes sin cuenta</h2><p class="mute small">Se crean para guardar listas de BiS de quien todavía no entró a la web. Cuando el jugador entra y carga un personaje con el mismo nombre, pasa a ser suyo solo. También podés asignarlo a mano.</p><div class="tw"><table><thead><tr><th>Personaje</th><th>Spec</th><th>Asignar a</th><th></th></tr></thead><tbody>' + sueltos.map(x => '<tr><td>' + pjh(x) + '</td><td>' + esc(x.spec || '') + '</td><td>' + (isAdmin() ? '<select data-asignar="' + x.id + '" aria-label="Asignar ' + esc(x.nombre) + ' a una cuenta"><option value="">Sin cuenta</option>' + per.map(pf => '<option value="' + pf.id + '">' + esc(pf.discord_nombre) + '</option>').join('') + '</select>' : '—') + '</td><td>' + (isAdmin() ? '<button class="btn sm dan" data-pjsuelto="' + x.id + '">Borrar</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>');
+  el.onclick = async e => { const b = e.target.closest('[data-pjsuelto]'); if (!b || !confirm('¿Borrar este personaje y su lista de BiS?')) return; await sb.from('personajes').delete().eq('id', b.dataset.pjsuelto); ofCuentas(); };
+  el.onchange = async e => {
+    const asg = e.target.closest('[data-asignar]');
+    if (asg) { if (!asg.value) return; const { error } = await sb.from('personajes').update({ dueno: asg.value }).eq('id', asg.dataset.asignar); if (error) return err($('#ofmsg'), error); return ofCuentas(); }
+    const s = e.target.closest('[data-rango]'); if (!s) return; const { error } = await sb.from('perfiles').update({ rango: s.value }).eq('id', s.dataset.rango); if (error) return err($('#ofmsg'), error); ofCuentas(); };
 }
 async function ofCores() {
   const el = $('#ofb');
