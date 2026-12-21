@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { LOOT, TOKG } from './loot-data.js?v=19';
+import { LOOT, TOKG } from './loot-data.js?v=20';
 
 const sb = createClient('https://oltpuwzjijosqapzxxnq.supabase.co', 'sb_publishable_EBAZJe6Xtm7xPjGNIZE_Yg_DiWDMhZA');
 const $ = s => document.querySelector(s);
@@ -188,7 +188,7 @@ async function renderMiBis() {
   if (error) return err(el, error);
   const st = (window.YSIBIS || []).find(x => sameName(x.n, pj.nombre));
   const cats = allCat();
-  const bossOpts = cats.map((c, i) => '<option value="' + i + '"' + (i === (S.bisBoss || 0) ? ' selected' : '') + '>' + esc(RAIDS[c.raid].n + ' · ' + c.boss) + '</option>').join('');
+  const bossOpts = cats.map((c, i) => '<option value="' + i + '"' + (i === (S.bisBoss || 0) ? ' selected' : '') + '>' + esc((RAIDN[c.raid] || c.raid) + ' · ' + c.boss) + '</option>').join('');
   el.innerHTML = '<p class="mute small">Marcá los items que querés. Cuando caen, los officers ven una ★ y tu nombre al lado del item.</p>'
     + (S.mios.length > 1 ? '<div class="tabs" role="tablist">' + S.mios.map(p => '<button role="tab" data-bispj="' + p.id + '" aria-selected="' + (p.id === pj.id) + '">' + esc(p.nombre) + '</button>').join('') + '</div>' : '')
     + (st && !rows.length ? '<div class="msg small">Tu lista de la guía (Loot → Listas de BiS, ' + st.items.length + ' items) ya cuenta para la ★. Acá podés sumar más.</div>' : '')
@@ -243,7 +243,7 @@ function canUse(clase, slot, typ) {
 /* ---------- listas de BiS (base de datos) ---------- */
 const PIECES = ['Head', 'Neck', 'Shoulder', 'Back', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet', 'Finger 1', 'Finger 2', 'Trinket 1', 'Trinket 2', 'Main Hand', 'Off Hand', 'Ranged'];
 const PIECE_ES = { Head: 'Cabeza', Neck: 'Cuello', Shoulder: 'Hombros', Back: 'Capa', Chest: 'Pecho', Wrist: 'Muñecas', Hands: 'Manos', Waist: 'Cintura', Legs: 'Piernas', Feet: 'Pies', 'Finger 1': 'Anillo 1', 'Finger 2': 'Anillo 2', 'Trinket 1': 'Trinket 1', 'Trinket 2': 'Trinket 2', 'Main Hand': 'Mano principal / 2M', 'Off Hand': 'Mano secundaria', Ranged: 'Rango / Reliquia' };
-const RAIDN = { onyxia: "Onyxia's Lair", hyjal: 'Hyjal Summit', barrow: 'The Barrow Deeps' };
+const RAIDN = { onyxia: "Onyxia's Lair", hyjal: 'Hyjal Summit', barrow: 'The Barrow Deeps', otros: 'Fuera de raid' };
 const DUAL = new Set(['Warrior', 'Rogue', 'Hunter']);
 const piecesFor = (slot, clase) => {
   if (slot === 'Finger' || slot === 'Trinket') return [slot + ' 1', slot + ' 2'];

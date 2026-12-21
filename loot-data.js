@@ -1,5 +1,11 @@
 // Catálogo de drops por raid y boss. [nombre, slot, tipo]. tok = token de tier.
 export const LOOT = {
+  otros: [
+    ['Vendedor: Pix Xizzix (Stranglethorn Vale)', [
+      ['Adaptive Combat Assistant', 'Trinket', ''], ['Serenity Field', 'Trinket', '']]],
+    ['Quest: Head of Onyxia', [
+      ['Onyxia Tooth Pendant', 'Neck', '']]]
+  ],
   onyxia: [
     ['Onyxia', [
       ['Key to the Kingdom', 'Two-Hand', 'Staff'], ["Matron's Call", 'Main Hand', 'Mace'],
