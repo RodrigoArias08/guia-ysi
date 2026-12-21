@@ -126,7 +126,7 @@ body.locked>*:not(.gate):not(svg):not(script):not(style){display:none!important}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 </head>
 <body class="locked">
 <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gtitle">
@@ -1018,6 +1018,6 @@ document.addEventListener('click',e=>{if(!e.target.closest('#raid-bis'))return;
 
 nav();
 })();</script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

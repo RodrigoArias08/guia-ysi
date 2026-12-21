@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { LOOT, TOKG } from './loot-data.js?v=9';
+import { LOOT, TOKG } from './loot-data.js?v=10';
 
 const sb = createClient('https://oltpuwzjijosqapzxxnq.supabase.co', 'sb_publishable_EBAZJe6Xtm7xPjGNIZE_Yg_DiWDMhZA');
 const $ = s => document.querySelector(s);
@@ -41,7 +41,7 @@ function bisIndex(pjs, rows) {
   for (const r of rows || []) add(r.item, r.personaje_id);
   const st = window.YSIBIS || [];
   for (const p of pjs) {
-    const e = st.find(x => x.n.toLowerCase() === p.nombre.toLowerCase()); if (!e) continue;
+    const e = st.find(x => sameName(x.n, p.nombre)); if (!e) continue;
     for (const it of e.items) {
       add(it.n, p.id);
       if (it.tier) for (const c of allCat()) if (sameBoss(c.boss, it.boss)) for (const i of c.items) if (i[3] && i[1] === it.slot && (TOKG[i[0].split(' ').pop()] || []).includes(p.clase)) add(i[0], p.id);
@@ -49,6 +49,7 @@ function bisIndex(pjs, rows) {
   }
   return idx;
 }
+const sameName = (a, b) => { a = a.toLowerCase().trim(); b = b.toLowerCase().trim(); return a === b || a.split(/\s+/)[0] === b.split(/\s+/)[0]; };
 const bisOf = (idx, item) => idx[String(item || '').toLowerCase()] || new Set();
 
 /* ---------- vistas y navegación ---------- */
@@ -176,12 +177,12 @@ async function renderMiBis() {
   const pj = S.mios.find(p => p.id === S.bisPj); if (!pj) { el.innerHTML = ''; return; }
   const { data: rows, error } = await sb.from('bis').select('*').eq('personaje_id', pj.id).order('creado');
   if (error) return err(el, error);
-  const st = (window.YSIBIS || []).find(x => x.n.toLowerCase() === pj.nombre.toLowerCase());
+  const st = (window.YSIBIS || []).find(x => sameName(x.n, pj.nombre));
   const cats = allCat();
   const bossOpts = cats.map((c, i) => '<option value="' + i + '"' + (i === (S.bisBoss || 0) ? ' selected' : '') + '>' + esc(RAIDS[c.raid].n + ' · ' + c.boss) + '</option>').join('');
   el.innerHTML = '<p class="mute small">Marcá los items que querés. Cuando caen, los officers ven una ★ y tu nombre al lado del item.</p>'
     + (S.mios.length > 1 ? '<div class="tabs" role="tablist">' + S.mios.map(p => '<button role="tab" data-bispj="' + p.id + '" aria-selected="' + (p.id === pj.id) + '">' + esc(p.nombre) + '</button>').join('') + '</div>' : '')
-    + (st ? '<div class="msg small">Tu lista de la guía (Loot → Listas de BiS, ' + st.items.length + ' items) ya cuenta para la ★. Acá podés sumar más.</div>' : '')
+    + (st && !rows.length ? '<div class="msg small">Tu lista de la guía (Loot → Listas de BiS, ' + st.items.length + ' items) ya cuenta para la ★. Acá podés sumar más.</div>' : '')
     + '<div class="pnl"><form id="bisf" class="frm"><label>Raid y boss<select name="boss">' + bossOpts + '</select></label><label>Item<select name="item"></select></label><div class="row"><button class="btn pri">Agregar a mi BiS</button></div></form><div id="bismsg"></div></div>'
     + (rows.length ? '<div class="tw"><table><thead><tr><th>Item</th><th>Slot</th><th>Boss</th><th></th></tr></thead><tbody>' + rows.map(r => { const f = findItem(r.item); return '<tr><td><b>' + esc(r.item) + '</b></td><td>' + esc(f ? [f.it[1], f.it[2]].filter(Boolean).join(' · ') : '') + '</td><td>' + esc((r.raid ? RAIDS[r.raid]?.n + ' · ' : '') + (r.boss || '')) + '</td><td><button class="btn sm dan" data-bisdel="' + r.id + '">Quitar</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Todavía no agregaste items.</div>');
   const f = $('#bisf');
