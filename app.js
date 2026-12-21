@@ -1,4 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { LOOT, TOKG } from './loot-data.js';
 
 const sb = createClient('https://oltpuwzjijosqapzxxnq.supabase.co', 'sb_publishable_EBAZJe6Xtm7xPjGNIZE_Yg_DiWDMhZA');
 const $ = s => document.querySelector(s);
@@ -13,7 +14,7 @@ const B = window.YSIB || {};
 const RAIDS = {
   onyxia: { n: "Onyxia's Lair", c: '#ff7a4a', b: ['Onyxia'] },
   hyjal: { n: 'Hyjal Summit', c: '#7fe0a8', b: B.hyjal || [] },
-  barrow: { n: 'The Barrow Deeps', c: '#d9a35b', b: [...(B.barrow || []), "Del'lynar", 'Ravus', 'Sonya', 'Umbrinoth'] },
+  barrow: { n: 'The Barrow Deeps', c: '#d9a35b', b: LOOT.barrow.map(x => x[0]) },
   otra: { n: 'Otra actividad', c: '#8fb2ff', b: [] }
 };
 const pjh = p => p ? '<span class="pj" style="color:' + (CC[p.clase] || '#fff') + '">' + esc(p.nombre) + '</span>' : '<span class="mute">—</span>';
@@ -27,6 +28,28 @@ const isMiembro = () => ['raider', 'officer', 'admin'].includes(S.perfil?.rango)
 const isOfficer = () => ['officer', 'admin'].includes(S.perfil?.rango);
 const isAdmin = () => S.perfil?.rango === 'admin';
 const err = (el, e) => { el.innerHTML = '<div class="msg err">' + esc(e?.message || e) + '</div>'; };
+
+
+/* ---------- catálogo y BiS ---------- */
+const catOf = raid => LOOT[raid] || null;
+const allCat = () => Object.entries(LOOT).flatMap(([raid, bs]) => bs.map(([boss, items]) => ({ raid, boss, items })));
+const findItem = n => { for (const c of allCat()) { const it = c.items.find(i => i[0].toLowerCase() === String(n).toLowerCase()); if (it) return { ...c, it }; } return null; };
+const sameBoss = (a, b) => { a = String(a || '').toLowerCase(); b = String(b || '').toLowerCase(); return !!a && !!b && (a.includes(b) || b.includes(a) || a.split(' ')[0] === b.split(' ')[0]); };
+const itemLabel = i => i[0] + (i[1] || i[2] ? ' (' + [i[1], i[2]].filter(Boolean).join(' · ') + ')' : '');
+function bisIndex(pjs, rows) {
+  const idx = {}; const add = (item, pid) => { const k = String(item).toLowerCase(); (idx[k] = idx[k] || new Set()).add(pid); };
+  for (const r of rows || []) add(r.item, r.personaje_id);
+  const st = window.YSIBIS || [];
+  for (const p of pjs) {
+    const e = st.find(x => x.n.toLowerCase() === p.nombre.toLowerCase()); if (!e) continue;
+    for (const it of e.items) {
+      add(it.n, p.id);
+      if (it.tier) for (const c of allCat()) if (sameBoss(c.boss, it.boss)) for (const i of c.items) if (i[3] && i[1] === it.slot && (TOKG[i[0].split(' ').pop()] || []).includes(p.clase)) add(i[0], p.id);
+    }
+  }
+  return idx;
+}
+const bisOf = (idx, item) => idx[String(item || '').toLowerCase()] || new Set();
 
 /* ---------- vistas y navegación ---------- */
 function mountViews() {
@@ -125,7 +148,8 @@ function renderCuenta() {
     + S.mios.map(p => '<tr><td>' + pjh(p) + (p.principal ? ' <span class="tag">Main</span>' : '') + '</td><td>' + esc(p.spec) + '</td><td>' + ROL[p.rol] + '</td><td>' + esc(S.cores.find(c => c.id === p.core_id)?.nombre || '—') + '</td><td class="row">'
       + '<button class="btn sm" data-pjed="' + p.id + '">Editar</button>' + (p.principal ? '' : '<button class="btn sm" data-pjmain="' + p.id + '">Hacer main</button><button class="btn sm dan" data-pjdel="' + p.id + '">Borrar</button>') + '</td></tr>').join('')
     + '</tbody></table></div><div class="pnl" style="margin-top:14px"><h3>' + (S.editPj ? 'Editar personaje' : 'Sumar un alt') + '</h3><form id="pjf" class="frm">' + pjForm(S.mios.find(p => p.id === S.editPj)) + '<div class="row"><button class="btn pri">' + (S.editPj ? 'Guardar' : 'Agregar') + '</button>' + (S.editPj ? '<button type="button" class="btn" id="pjcancel">Cancelar</button>' : '') + '</div></form><div id="pjmsg"></div></div>'
-    + '<button class="btn" id="logout">Salir de la cuenta</button>';
+    + '<h2>Mi BiS</h2><div id="mibis"><p class="mute">Cargando…</p></div>'
+    + '<button class="btn" id="logout" style="margin-top:20px">Salir de la cuenta</button>';
   const f = $('#pjf'); wirePjForm(f);
   f.onsubmit = async e => {
     e.preventDefault(); const d = pjData(f); if (d.nombre.length < 2) return err($('#pjmsg'), 'Escribí el nombre.');
@@ -135,12 +159,45 @@ function renderCuenta() {
   };
   if ($('#pjcancel')) $('#pjcancel').onclick = () => { S.editPj = null; renderCuenta(); };
   $('#logout').onclick = logout;
+  renderMiBis();
   w.onclick = async e => {
     const t = e.target.closest('[data-pjed],[data-pjmain],[data-pjdel]'); if (!t) return;
     if (t.dataset.pjed) { S.editPj = t.dataset.pjed; renderCuenta(); $('#pjf').scrollIntoView({ behavior: 'smooth' }); return; }
     if (t.dataset.pjmain) { await sb.from('personajes').update({ principal: false }).eq('dueno', S.user.id); await sb.from('personajes').update({ principal: true }).eq('id', t.dataset.pjmain); }
     if (t.dataset.pjdel && confirm('¿Borrar este personaje? Se borran también sus inscripciones.')) await sb.from('personajes').delete().eq('id', t.dataset.pjdel);
     await loadMe(); refreshNav(); renderCuenta();
+  };
+}
+
+
+async function renderMiBis() {
+  const el = $('#mibis'); if (!el) return;
+  if (!S.bisPj || !S.mios.some(p => p.id === S.bisPj)) S.bisPj = (S.mios.find(p => p.principal) || S.mios[0])?.id;
+  const pj = S.mios.find(p => p.id === S.bisPj); if (!pj) { el.innerHTML = ''; return; }
+  const { data: rows, error } = await sb.from('bis').select('*').eq('personaje_id', pj.id).order('creado');
+  if (error) return err(el, error);
+  const st = (window.YSIBIS || []).find(x => x.n.toLowerCase() === pj.nombre.toLowerCase());
+  const cats = allCat();
+  const bossOpts = cats.map((c, i) => '<option value="' + i + '"' + (i === (S.bisBoss || 0) ? ' selected' : '') + '>' + esc(RAIDS[c.raid].n + ' · ' + c.boss) + '</option>').join('');
+  el.innerHTML = '<p class="mute small">Marcá los items que querés. Cuando caen, los officers ven una ★ y tu nombre al lado del item.</p>'
+    + (S.mios.length > 1 ? '<div class="tabs" role="tablist">' + S.mios.map(p => '<button role="tab" data-bispj="' + p.id + '" aria-selected="' + (p.id === pj.id) + '">' + esc(p.nombre) + '</button>').join('') + '</div>' : '')
+    + (st ? '<div class="msg small">Tu lista de la guía (Loot → Listas de BiS, ' + st.items.length + ' items) ya cuenta para la ★. Acá podés sumar más.</div>' : '')
+    + '<div class="pnl"><form id="bisf" class="frm"><label>Raid y boss<select name="boss">' + bossOpts + '</select></label><label>Item<select name="item"></select></label><div class="row"><button class="btn pri">Agregar a mi BiS</button></div></form><div id="bismsg"></div></div>'
+    + (rows.length ? '<div class="tw"><table><thead><tr><th>Item</th><th>Slot</th><th>Boss</th><th></th></tr></thead><tbody>' + rows.map(r => { const f = findItem(r.item); return '<tr><td><b>' + esc(r.item) + '</b></td><td>' + esc(f ? [f.it[1], f.it[2]].filter(Boolean).join(' · ') : '') + '</td><td>' + esc((r.raid ? RAIDS[r.raid]?.n + ' · ' : '') + (r.boss || '')) + '</td><td><button class="btn sm dan" data-bisdel="' + r.id + '">Quitar</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Todavía no agregaste items.</div>');
+  const f = $('#bisf');
+  const fill = () => { const c = cats[+f.boss.value]; S.bisBoss = +f.boss.value; f.item.innerHTML = c.items.filter(i => i[1] !== 'Fragmento').map(i => '<option value="' + esc(i[0]) + '"' + (rows.some(r => r.item === i[0]) ? ' disabled' : '') + '>' + esc(itemLabel(i)) + (rows.some(r => r.item === i[0]) ? ' ✓' : '') + '</option>').join(''); };
+  f.boss.onchange = fill; fill();
+  f.onsubmit = async e => {
+    e.preventDefault(); const c = cats[+f.boss.value]; if (!f.item.value) return;
+    const { error } = await sb.from('bis').insert({ personaje_id: pj.id, item: f.item.value, raid: c.raid, boss: c.boss });
+    if (error) return err($('#bismsg'), /duplicate|unique/i.test(error.message) ? 'Ya lo tenés en tu BiS.' : error);
+    renderMiBis();
+  };
+  el.onclick = async e => {
+    const t = e.target.closest('[data-bispj],[data-bisdel]'); if (!t) return;
+    e.stopPropagation();
+    if (t.dataset.bispj) { S.bisPj = t.dataset.bispj; return renderMiBis(); }
+    await sb.from('bis').delete().eq('id', t.dataset.bisdel); renderMiBis();
   };
 }
 
@@ -197,6 +254,10 @@ async function renderEvento(id) {
     sb.from('drops').select('*, personajes(nombre, clase)').eq('evento_id', id).order('creado'),
     sb.from('personajes').select('id, nombre, clase, rol, core_id').order('nombre')
   ]);
+  const { data: bisRows } = await sb.from('bis').select('personaje_id, item');
+  const BIS = bisIndex(pjs || [], bisRows || []);
+  const pjById = Object.fromEntries((pjs || []).map(p => [p.id, p]));
+  const cat = catOf(ev.raid);
   if (error) return err(w, error);
   const R = RAIDS[ev.raid] || RAIDS.otra;
   const mine = ins.filter(i => S.mios.some(p => p.id === i.personaje_id));
@@ -218,21 +279,47 @@ async function renderEvento(id) {
     + '<h2>Anotados (' + by('anotado').length + ')</h2><div class="roster">' + ['tank', 'healer', 'dps'].map(r => '<div class="pnl"><h3>' + ROL[r] + ' · ' + by('anotado', r).length + '</h3><ul>' + by('anotado', r).map(li).join('') + '</ul></div>').join('') + '</div>'
     + (by('tentativo').length ? '<h3>Tentativos</h3><div class="roster"><ul>' + by('tentativo').map(li).join('') + '</ul></div>' : '')
     + (by('no').length ? '<h3 style="margin-top:14px">No van</h3><div class="roster"><ul>' + by('no').map(li).join('') + '</ul></div>' : '')
-    + '<h2>Loot</h2>' + (isOfficer() ? '<div class="pnl"><form id="dropf" class="frm"><label>Boss<input name="boss" list="bosslist" required value="' + esc(S.lastBoss || R.b[0] || '') + '"><datalist id="bosslist">' + R.b.map(b => '<option value="' + esc(b) + '">').join('') + '</datalist></label>'
-      + '<label>Item<input name="item" required maxlength="80" placeholder="Nombre del item"></label>'
-      + '<label>Se lo llevó<select name="pj"><option value="">Nadie (DE / banco)</option><optgroup label="Anotados">' + by('anotado').map(i => '<option value="' + i.personaje_id + '">' + esc(i.personajes.nombre) + '</option>').join('') + '</optgroup><optgroup label="Todos">' + pjs.map(p => '<option value="' + p.id + '">' + esc(p.nombre) + '</option>').join('') + '</optgroup></select></label>'
+    + '<h2>Loot</h2>' + (isOfficer() ? '<div class="pnl"><form id="dropf" class="frm">'
+      + (cat ? '<label>Boss<select name="boss">' + cat.map(c => '<option' + (c[0] === S.lastBoss ? ' selected' : '') + '>' + esc(c[0]) + '</option>').join('') + '</select></label>'
+        : '<label>Boss<input name="boss" list="bosslist" required value="' + esc(S.lastBoss || R.b[0] || '') + '"><datalist id="bosslist">' + R.b.map(b => '<option value="' + esc(b) + '">').join('') + '</datalist></label>')
+      + '<label>Item' + (cat ? '<select name="itemsel"></select>' : '') + '<input name="item" maxlength="80" placeholder="Nombre del item"' + (cat ? ' hidden' : ' required') + '></label>'
+      + '<label>Se lo llevó<select name="pj"></select></label>'
       + '<label>Tipo<select name="tipo"><option>MS</option><option>OS</option><option value="libre">Libre</option><option>DE</option><option value="banco">Banco</option></select></label>'
-      + '<div class="row full"><button class="btn pri">Agregar drop</button></div></form><div id="dropmsg"></div></div>' : '')
-    + (drops.length ? order.filter(b => drops.some(d => d.boss === b)).map(b => '<div class="pnl"><h3>' + esc(b) + '</h3>' + drops.filter(d => d.boss === b).map(d => '<div class="drop"><span>' + esc(d.item) + '</span><span>' + pjh(d.personajes) + '</span><span class="tag">' + esc(d.tipo) + (d.personaje_id && ms[d.personaje_id] ? ' · +' + ms[d.personaje_id] : '') + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-dropdel="' + d.id + '" aria-label="Borrar drop">×</button>' : '<span></span>') + '</div>').join('') + '</div>').join('') : '<div class="empty">Todavía no se cargó loot para este evento.</div>');
+      + '<div id="bisbox" class="full small"></div>'
+      + '<div class="row full"><button class="btn pri">Agregar drop</button>' + (cat ? '<span class="mute small">★ = alguien de la guild lo tiene en su BiS</span>' : '') + '</div></form><div id="dropmsg"></div></div>' : '')
+    + (drops.length ? order.filter(b => drops.some(d => d.boss === b)).map(b => '<div class="pnl"><h3>' + esc(b) + '</h3>' + drops.filter(d => d.boss === b).map(d => '<div class="drop"><span>' + (d.personaje_id && bisOf(BIS, d.item).has(d.personaje_id) ? '<span class="star" title="Lo tenía en su BiS">★</span> ' : '') + esc(d.item) + '</span><span>' + pjh(d.personajes) + '</span><span class="tag">' + esc(d.tipo) + (d.personaje_id && ms[d.personaje_id] ? ' · +' + ms[d.personaje_id] : '') + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-dropdel="' + d.id + '" aria-label="Borrar drop">×</button>' : '<span></span>') + '</div>').join('') + '</div>').join('') : '<div class="empty">Todavía no se cargó loot para este evento.</div>');
 
   $('#evback').onclick = () => { S.evId = null; renderEventos(); };
   if (isOfficer()) {
     $('#eved').onclick = () => { $('#evformw').innerHTML = '<div class="pnl">' + evForm(ev) + '</div>'; wireEvForm(ev); };
     $('#evclose').onclick = async () => { await sb.from('eventos').update({ cerrado: !ev.cerrado }).eq('id', id); renderEvento(id); };
     $('#evdel').onclick = async () => { if (!confirm('¿Borrar el evento con sus inscripciones y su loot?')) return; await sb.from('eventos').delete().eq('id', id); S.evId = null; renderEventos(); };
-    $('#dropf').onsubmit = async e => {
-      e.preventDefault(); const f = e.target; S.lastBoss = f.boss.value.trim();
-      const { error } = await sb.from('drops').insert({ evento_id: id, boss: S.lastBoss, item: f.item.value.trim(), personaje_id: f.pj.value || null, tipo: f.tipo.value });
+    const f = $('#dropf');
+    const anot = by('anotado');
+    const fillPj = () => {
+      const item = cat ? (f.itemsel.value === '__otro' ? f.item.value : f.itemsel.value) : f.item.value;
+      const bs = [...bisOf(BIS, item)].map(pid => pjById[pid]).filter(Boolean).sort((a, b) => (ms[a.id] || 0) - (ms[b.id] || 0));
+      const keep = f.pj.value;
+      const opt = p => '<option value="' + p.id + '">' + esc(p.nombre) + (ms[p.id] ? ' (+' + ms[p.id] + ')' : '') + '</option>';
+      f.pj.innerHTML = '<option value="">Nadie (DE / banco)</option>' + (bs.length ? '<optgroup label="★ Lo tienen en BiS">' + bs.map(opt).join('') + '</optgroup>' : '')
+        + '<optgroup label="Anotados">' + anot.map(i => pjById[i.personaje_id] || i.personajes).map(opt).join('') + '</optgroup><optgroup label="Todos">' + pjs.map(opt).join('') + '</optgroup>';
+      if (keep && [...f.pj.options].some(o => o.value === keep)) f.pj.value = keep; else if (bs.length) f.pj.value = bs[0].id;
+      $('#bisbox').innerHTML = item ? (bs.length ? '<span class="star">★</span> En BiS de: ' + bs.map(p => pjh(p) + ' <span class="mute">' + (ms[p.id] ? '+' + ms[p.id] : '+0') + '</span>').join(' · ') + (bs.some(p => anot.some(i => i.personaje_id === p.id)) ? '' : ' <span class="mute">(ninguno anotado en este evento)</span>') : '<span class="mute">Nadie lo tiene en su BiS.</span>') : '';
+    };
+    const fillItems = () => {
+      const c = cat.find(x => x[0] === f.boss.value) || cat[0];
+      f.itemsel.innerHTML = c[1].map(i => '<option value="' + esc(i[0]) + '">' + (bisOf(BIS, i[0]).size ? '★ ' : '') + esc(itemLabel(i)) + '</option>').join('') + '<option value="__otro">Otro…</option>';
+      f.item.hidden = true; f.item.required = false; fillPj();
+    };
+    if (cat) {
+      f.boss.onchange = fillItems;
+      f.itemsel.onchange = () => { const o = f.itemsel.value === '__otro'; f.item.hidden = !o; f.item.required = o; if (o) f.item.focus(); fillPj(); };
+      f.item.oninput = fillPj; fillItems();
+    } else { f.item.oninput = fillPj; fillPj(); }
+    f.onsubmit = async e => {
+      e.preventDefault(); S.lastBoss = f.boss.value.trim();
+      const item = (cat && f.itemsel.value !== '__otro' ? f.itemsel.value : f.item.value).trim(); if (!item) return;
+      const { error } = await sb.from('drops').insert({ evento_id: id, boss: S.lastBoss, item, personaje_id: f.pj.value || null, tipo: f.tipo.value });
       if (error) return err($('#dropmsg'), error); renderEvento(id);
     };
   }
