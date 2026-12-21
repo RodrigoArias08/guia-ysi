@@ -126,7 +126,7 @@ body.locked>*:not(.gate):not(svg):not(script):not(style){display:none!important}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 <script>
 /* Recordar sección, boss y scroll (F5 y cambio de menú) */
 window.YSIS={
@@ -839,7 +839,7 @@ const RI={T:['#8fc7f0','<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>
 const ico=(c,p,t)=>'<span class="ico" style="--c:'+c+'" title="'+t+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg></span>';
 const RG={"T": ["#2f6fd0", "<path d=\"M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z\" fill=\"#fff\"/><path d=\"M12 6l4.5 1.8v3.6c0 3-2 5.4-4.5 6.6-2.5-1.2-4.5-3.6-4.5-6.6V7.8z\" fill=\"#2f6fd0\"/>"], "H": ["#2e9e4a", "<path d=\"M9 3h6v6h6v6h-6v6H9v-6H3V9h6z\" fill=\"#fff\"/>"], "M": ["#c8312b", "<path d=\"M17.5 2.5H21.5V6.5L10 18L6 14z\" fill=\"#fff\"/><path d=\"M4.5 12.5l7 7M2.5 21.5l3.5-3.5\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>"], "R": ["#7b3fbf", "<g fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 2.5c6.5 4.5 6.5 14.5 0 19\" stroke-width=\"2.6\"/><path d=\"M8 2.5v19\" stroke-width=\"1.3\"/><path d=\"M3 12h17M16 8l4 4-4 4\" stroke-width=\"2.4\"/></g>"]};
 const rico=(k,t)=>'<span class="rico" title="'+t+'"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.5" fill="'+RG[k][0]+'" stroke="#e2b84a" stroke-width="2"/><g transform="translate(7,7) scale(.585)">'+RG[k][1]+'</g></svg></span>';
-const role=(k,t)=>'<h4>'+rico(k==='D'?'M':k,t)+t+'</h4>';
+const role=(k,t)=>'<h4>'+rico(k==='D'?'M':k,t)+t+'</h4>';window.YSIRICO=rico;window.YSICLSICO=c=>IC[c]?ico(CC[c],IC[c],c):'';window.YSICC=CC;
 const CRX=/\b(Warrior|Paladin|Hunter|Rogue|Priest|Shaman|Mage|Warlock|Druid)(s)?\b(?!s? of the)/g;
 const clsIcons=t=>{const f=[...new Set([...t.matchAll(CRX)].map(m=>m[1]))];return f.length?'<div class="icos">'+f.map(c=>ico(CC[c],IC[c],c)).join('')+'</div>':''};
 function colorize(root){if(!root)return;const ns=[];const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode;if(n.parentElement.closest('svg,.cl,h1'))continue;CRX.lastIndex=0;if(CRX.test(n.nodeValue))ns.push(n);CRX.lastIndex=0}
@@ -989,12 +989,22 @@ function tip(d){
  return o+'</div>';
 }
 const who=p=>'<span class="who" data-bgo="'+p.id+'" style="--c:'+p.col+'"><i></i>'+esc(p.n)+'</span>';
+const RK=p=>p.rol==='tank'?'T':p.rol==='healer'?'H':(/Mage|Warlock|Hunter|Priest/.test(p.cls)||/Balance|Elemental/.test(p.spec||''))?'R':'M';
+const cls=p=>'<span class="cl" style="color:'+((window.YSICC||{})[p.cls]||'#fff')+'">'+esc(p.cls)+'</span>';
+const pdesc=p=>'<span class="pk-n">'+esc(p.n)+'</span><span class="pk-c">'+cls(p)+(p.spec?' <span class="pk-s">'+esc(p.spec)+'</span>':'')+(p.sinCuenta?' <span class="pk-s">· sin cuenta</span>':'')+'</span>';
 function nav(){
  if(CUR!=='home'&&!PL.some(p=>p.id===CUR))CUR='home';
- const cur=CUR;
- $('#bis-top').innerHTML='<label class="bis-sel"><span>Lista</span><select id="bis-pick"><option value="home"'+(cur==='home'?' selected':'')+'>Inicio · buscar ítem / por boss</option>'+
-  PL.map(p=>'<option value="'+p.id+'"'+(cur===p.id?' selected':'')+'>'+esc(p.n)+' · '+esc(p.cls)+' · '+(ROLN[p.rol]||'')+(p.sinCuenta?' (sin cuenta)':'')+'</option>').join('')+'</select></label>'+(cur!=='home'?'<span class="dot" style="--c:'+(PL.find(p=>p.id===cur)||{}).col+'"></span>':'');
- $('#bis-pick').onchange=e=>{CUR=e.target.value;YSIS.bis=CUR;nav();YSIS.hash(CUR==='home'?'bis':'bis-'+CUR);};
+ const cur=CUR, cp=PL.find(p=>p.id===cur);
+ const ri=(k,t)=>window.YSIRICO?YSIRICO(k,t):'';
+ const grp=[['T','Tanques','tank'],['H','Healers','healer'],['D','DPS','dps']];
+ $('#bis-top').innerHTML='<div class="pk"><button type="button" class="pk-btn" aria-haspopup="listbox" aria-expanded="false">'+(cp?ri(RK(cp),'')+'<span class="pk-ico">'+(window.YSICLSICO?YSICLSICO(cp.cls):'')+'</span>'+pdesc(cp):'<span class="pk-n">Inicio</span><span class="pk-c"><span class="pk-s">Buscar ítem o ver por raid y boss</span></span>')+'<span class="pk-car" aria-hidden="true">▾</span></button>'+
+ '<div class="pk-pop" role="listbox" hidden><button type="button" class="pk-o'+(cur==='home'?' on':'')+'" data-bgo="home" role="option"><span class="pk-n">Inicio</span><span class="pk-c"><span class="pk-s">Buscar ítem o ver por raid y boss</span></span></button>'+
+ grp.map(([k,t,r])=>{const ps=PL.filter(p=>(p.rol||'dps')===r);return ps.length?'<div class="pk-g">'+ri(k==='D'?'M':k,t)+t+'</div>'+ps.map(p=>'<button type="button" class="pk-o'+(cur===p.id?' on':'')+'" data-bgo="'+p.id+'" role="option"><span class="pk-ico">'+(window.YSICLSICO?YSICLSICO(p.cls):'')+'</span>'+pdesc(p)+'</button>').join(''):''}).join('')+'</div></div>';
+ const btn=$('#bis-top .pk-btn'),pop=$('#bis-top .pk-pop');
+ const close=()=>{pop.hidden=true;btn.setAttribute('aria-expanded','false')};
+ btn.onclick=()=>{const o=pop.hidden;pop.hidden=!o;btn.setAttribute('aria-expanded',String(o));if(o)(pop.querySelector('.on')||pop.querySelector('.pk-o')).focus()};
+ pop.onkeydown=e=>{const os=[...pop.querySelectorAll('.pk-o')];const k=os.indexOf(document.activeElement);if(e.key==='ArrowDown'){e.preventDefault();(os[k+1]||os[0]).focus()}else if(e.key==='ArrowUp'){e.preventDefault();(os[k-1]||os[os.length-1]).focus()}else if(e.key==='Escape'){close();btn.focus()}};
+ document.addEventListener('click',e=>{if(!e.target.closest('#bis-top .pk'))close()},{once:true,capture:true});
  cur==='home'?home():player(PL.find(p=>p.id===cur)||PL[0]);
 }
 function home(){
@@ -1036,6 +1046,6 @@ document.addEventListener('click',e=>{if(!e.target.closest('#raid-bis'))return;
 window.YSIBISAPP={D,SL,set(P){PL=P;reAll();nav()},players:()=>PL,cur:()=>CUR,go(id){CUR=id;YSIS.bis=id;nav();YSIS.hash(id==='home'?'bis':'bis-'+id)},nav,tip};
 nav();
 })();</script>
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>

@@ -80,3 +80,22 @@
 .app.bis-ed .cbl li:hover,.app.bis-ed .cbl li.on{background:#1f2846}
 .app.bis-ed .cbl li.on b{color:#f3e7c4}
 .app.bis-ed .cbl li.none{color:#9aa3b8;cursor:default;font-size:13px}
+
+/* selector de listas de BiS */
+#bis-top .pk{position:relative}
+#bis-top .pk-btn{display:flex;align-items:center;gap:10px;font:inherit;color:#ece8de;background:#10162a;border:1px solid #2a3150;border-radius:12px;padding:8px 14px 8px 10px;min-height:52px;min-width:min(440px,88vw);cursor:pointer;text-align:left}
+#bis-top .pk-btn:hover,#bis-top .pk-btn[aria-expanded=true]{border-color:#c9a45a}
+#bis-top .pk-car{margin-left:auto;color:#c9a45a;font-size:14px}
+#bis-top .pk-pop{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:min(440px,88vw);max-height:70vh;overflow:auto;background:#0e1426;border:1px solid #c9a45a;border-radius:12px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,.55)}
+#bis-top .pk-g{display:flex;align-items:center;gap:2px;margin:10px 8px 4px;font-weight:700;color:#7fe0a8;font-size:14px}
+#bis-top .pk-g .rico{width:26px;height:26px}
+#bis-top .pk-o{display:flex;align-items:center;gap:10px;width:100%;font:inherit;color:#ece8de;background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer;text-align:left}
+#bis-top .pk-o:hover,#bis-top .pk-o:focus-visible{background:#1c2442;outline:none}
+#bis-top .pk-o.on{background:#232a4a;box-shadow:inset 3px 0 0 #c9a45a}
+#bis-top .pk-n{font-weight:700;font-size:15px;min-width:120px}
+#bis-top .pk-c{font-size:14px;color:#c9cfdd}
+#bis-top .pk-s{color:#9aa3b8;font-size:13px}
+#bis-top .pk-ico{display:inline-flex;flex:none}
+#bis-top .pk-ico>*{width:30px;height:30px}
+#bis-top .pk-btn .rico{margin-right:0}
+#bis-top .cl{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:700}
