@@ -1,0 +1,334 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const sb = createClient('https://oltpuwzjijosqapzxxnq.supabase.co', 'sb_publishable_EBAZJe6Xtm7xPjGNIZE_Yg_DiWDMhZA');
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CC = { Warrior: '#C69B6D', Paladin: '#F48CBA', Hunter: '#AAD372', Rogue: '#FFF468', Priest: '#F4F4F4', Shaman: '#3d9bff', Mage: '#3FC7EB', Warlock: '#9a9bff', Druid: '#FF7C0A' };
+const SPECS = { Warrior: ['Arms', 'Fury', 'Protection'], Paladin: ['Holy', 'Protection', 'Retribution'], Hunter: ['Beast Mastery', 'Marksmanship', 'Survival'], Rogue: ['Assassination', 'Combat', 'Subtlety'], Priest: ['Discipline', 'Holy', 'Shadow'], Shaman: ['Elemental', 'Enhancement', 'Restoration'], Mage: ['Arcane', 'Fire', 'Frost'], Warlock: ['Affliction', 'Demonology', 'Destruction'], Druid: ['Balance', 'Feral', 'Restoration'] };
+const ROLDEF = s => /Protection|Feral/.test(s) ? 'tank' : /Holy|Restoration|Discipline/.test(s) ? 'healer' : 'dps';
+const ROL = { tank: 'Tanque', healer: 'Healer', dps: 'DPS' };
+const EST = { anotado: ['Anotado', 'ok'], tentativo: ['Tentativo', 'warn'], no: ['No voy', 'bad'] };
+const RANGO = { pendiente: 'Pendiente', raider: 'Raider', officer: 'Officer', admin: 'Admin' };
+const B = window.YSIB || {};
+const RAIDS = {
+  onyxia: { n: "Onyxia's Lair", c: '#ff7a4a', b: ['Onyxia'] },
+  hyjal: { n: 'Hyjal Summit', c: '#7fe0a8', b: B.hyjal || [] },
+  barrow: { n: 'The Barrow Deeps', c: '#d9a35b', b: [...(B.barrow || []), "Del'lynar", 'Ravus', 'Sonya', 'Umbrinoth'] },
+  otra: { n: 'Otra actividad', c: '#8fb2ff', b: [] }
+};
+const pjh = p => p ? '<span class="pj" style="color:' + (CC[p.clase] || '#fff') + '">' + esc(p.nombre) + '</span>' : '<span class="mute">—</span>';
+const fdt = d => new Date(d).toLocaleString('es-UY', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fdts = d => new Date(d).toLocaleString('es-UY', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+const toLocalInput = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
+const DISCORD_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.9 19.9 0 0 0 6 3l1.3-2.1a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1L18 21a19.8 19.8 0 0 0 6-3c.5-5.1-.8-9.6-3.7-13.6zM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>';
+
+const S = { user: null, perfil: null, mios: [], cores: [], evId: null, evTab: 'prox', ofTab: 'cuentas', editPj: null, editEv: false };
+const isMiembro = () => ['raider', 'officer', 'admin'].includes(S.perfil?.rango);
+const isOfficer = () => ['officer', 'admin'].includes(S.perfil?.rango);
+const isAdmin = () => S.perfil?.rango === 'admin';
+const err = (el, e) => { el.innerHTML = '<div class="msg err">' + esc(e?.message || e) + '</div>'; };
+
+/* ---------- vistas y navegación ---------- */
+function mountViews() {
+  const raids = $('.raids');
+  raids.insertAdjacentHTML('beforeend', '<button data-raid="eventos" aria-pressed="false" hidden>Eventos<small>anotarse y loot por raid</small></button><button data-raid="officers" aria-pressed="false" hidden>Officers<small>cuentas, cores y registro</small></button>');
+  const anchor = $('#raid-home');
+  anchor.insertAdjacentHTML('beforebegin', '<div id="raid-eventos" class="raidv app" hidden><div class="aw" id="evw"></div></div><div id="raid-cuenta" class="raidv app" hidden><div class="aw" id="cuw"></div></div><div id="raid-officers" class="raidv app" hidden><div class="aw" id="ofw"></div></div>');
+  const me = $('#me'); me.title = 'Mi cuenta';
+  me.replaceWith(me.cloneNode(true));
+  $('#me').addEventListener('click', () => { window.raid('cuenta'); renderCuenta(); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-raid]'); if (!b) return;
+    if (b.dataset.raid === 'eventos') { S.evId = null; renderEventos(); }
+    if (b.dataset.raid === 'officers') renderOfficers();
+    if (b.dataset.raid === 'cuenta') renderCuenta();
+  });
+}
+function refreshNav() {
+  document.querySelector('.raids button[data-raid=eventos]').hidden = !S.perfil;
+  document.querySelector('.raids button[data-raid=officers]').hidden = !isOfficer();
+  const main = S.mios.find(p => p.principal) || S.mios[0];
+  const me = $('#me'); me.textContent = 'Hola, ' + (main?.nombre || S.perfil?.discord_nombre || ''); me.hidden = false;
+}
+
+/* ---------- gate: login + primer personaje ---------- */
+function gate(html) { document.body.classList.add('locked'); $('#gstep').innerHTML = html; }
+function gateLogin(msg) {
+  gate('<p>Entrá con tu cuenta de Discord para ver las guías, anotarte a las raids y ver el loot.</p>' + (msg ? '<p class="gerr">' + esc(msg) + '</p>' : '') + '<button type="button" class="dbtn" id="dlogin">' + DISCORD_SVG + 'Entrar con Discord</button>');
+  $('#dlogin').onclick = async () => {
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo: location.origin + location.pathname, scopes: 'identify' } });
+    if (error) gateLogin(error.message);
+  };
+}
+function pjForm(p) {
+  p = p || {};
+  const cl = p.clase || 'Warrior', specs = SPECS[cl];
+  return '<label>Nombre del personaje<input name="nombre" maxlength="24" required value="' + esc(p.nombre) + '" autocomplete="off"></label>'
+    + '<label>Clase<select name="clase">' + Object.keys(SPECS).map(c => '<option' + (c === cl ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></label>'
+    + '<label>Spec<select name="spec">' + specs.map(s => '<option' + (s === p.spec ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></label>'
+    + '<label>Rol<select name="rol">' + Object.entries(ROL).map(([k, v]) => '<option value="' + k + '"' + (k === (p.rol || ROLDEF(p.spec || specs[0])) ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>';
+}
+function wirePjForm(f) {
+  f.clase.onchange = () => { f.spec.innerHTML = SPECS[f.clase.value].map(s => '<option>' + s + '</option>').join(''); f.rol.value = ROLDEF(f.spec.value); };
+  f.spec.onchange = () => { f.rol.value = ROLDEF(f.spec.value); };
+}
+const pjData = f => ({ nombre: f.nombre.value.replace(/\s+/g, ' ').trim().slice(0, 24), clase: f.clase.value, spec: f.spec.value, rol: f.rol.value });
+function gatePj() {
+  gate('<p>Hola, <b>' + esc(S.perfil?.discord_nombre || '') + '</b>. Cargá tu personaje principal. Los alts los podés sumar después desde tu cuenta.</p><form class="gf" id="gpj">' + pjForm() + '<p class="gerr" id="gpjerr" aria-live="polite"></p><button>Entrar</button><button type="button" class="lnk" id="gout">Salir</button></form>');
+  const f = $('#gpj'); wirePjForm(f);
+  $('#gout').onclick = logout;
+  f.onsubmit = async e => {
+    e.preventDefault(); const d = pjData(f);
+    if (d.nombre.length < 2) { $('#gpjerr').textContent = 'Escribí el nombre del personaje.'; return; }
+    const { error } = await sb.from('personajes').insert({ ...d, dueno: S.user.id, principal: true });
+    if (error) { $('#gpjerr').textContent = /duplicate|unique/i.test(error.message) ? 'Ese personaje ya está cargado por otra cuenta. Hablá con un officer.' : error.message; return; }
+    await loadMe(); enter();
+  };
+}
+async function logout() { await sb.auth.signOut(); S.user = S.perfil = null; S.mios = []; refreshNavOut(); gateLogin(); }
+function refreshNavOut() { for (const k of ['eventos', 'officers']) document.querySelector('.raids button[data-raid=' + k + ']').hidden = true; $('#me').hidden = true; }
+
+async function loadMe() {
+  const [{ data: perfil }, { data: mios }] = await Promise.all([
+    sb.from('perfiles').select('*').eq('id', S.user.id).maybeSingle(),
+    sb.from('personajes').select('*').eq('dueno', S.user.id).order('principal', { ascending: false }).order('creado')
+  ]);
+  S.perfil = perfil; S.mios = mios || [];
+  if (isMiembro()) { const { data } = await sb.from('cores').select('*').order('nombre'); S.cores = data || []; }
+}
+function enter() {
+  document.body.classList.remove('locked'); refreshNav();
+  try { if (!sessionStorage.getItem('ysi-ing')) { sb.from('ingresos').insert({ usuario: S.user.id }).then(() => {}); sessionStorage.setItem('ysi-ing', '1'); } } catch (e) {}
+  const h = location.hash.slice(1);
+  if (h === 'eventos') { window.raid('eventos'); renderEventos(); }
+  else if (h === 'officers' && isOfficer()) { window.raid('officers'); renderOfficers(); }
+}
+async function boot() {
+  $('#gstep').innerHTML = '<p>Cargando…</p>';
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { gateLogin(); return; }
+  S.user = session.user;
+  if (location.search.includes('code=') || location.hash.includes('access_token')) history.replaceState(null, '', location.pathname);
+  await loadMe();
+  if (!S.perfil) { gateLogin('No se pudo crear tu perfil. Probá de nuevo.'); return; }
+  if (!S.mios.length) { gatePj(); return; }
+  enter();
+}
+sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_OUT') { S.user = null; } });
+
+/* ---------- mi cuenta ---------- */
+function renderCuenta() {
+  const w = $('#cuw');
+  w.innerHTML = '<h1>Mi cuenta</h1><p class="mute">Discord: <b>' + esc(S.perfil.discord_nombre) + '</b> · Rango: <span class="tag">' + RANGO[S.perfil.rango] + '</span></p>'
+    + (S.perfil.rango === 'pendiente' ? '<div class="msg">Tu cuenta está esperando que un officer la apruebe. Mientras tanto podés ver las guías; los eventos y el loot se habilitan cuando te aprueben.</div>' : '')
+    + '<h2>Mis personajes</h2><div class="tw"><table><thead><tr><th>Personaje</th><th>Spec</th><th>Rol</th><th>Core</th><th></th></tr></thead><tbody>'
+    + S.mios.map(p => '<tr><td>' + pjh(p) + (p.principal ? ' <span class="tag">Main</span>' : '') + '</td><td>' + esc(p.spec) + '</td><td>' + ROL[p.rol] + '</td><td>' + esc(S.cores.find(c => c.id === p.core_id)?.nombre || '—') + '</td><td class="row">'
+      + '<button class="btn sm" data-pjed="' + p.id + '">Editar</button>' + (p.principal ? '' : '<button class="btn sm" data-pjmain="' + p.id + '">Hacer main</button><button class="btn sm dan" data-pjdel="' + p.id + '">Borrar</button>') + '</td></tr>').join('')
+    + '</tbody></table></div><div class="pnl" style="margin-top:14px"><h3>' + (S.editPj ? 'Editar personaje' : 'Sumar un alt') + '</h3><form id="pjf" class="frm">' + pjForm(S.mios.find(p => p.id === S.editPj)) + '<div class="row"><button class="btn pri">' + (S.editPj ? 'Guardar' : 'Agregar') + '</button>' + (S.editPj ? '<button type="button" class="btn" id="pjcancel">Cancelar</button>' : '') + '</div></form><div id="pjmsg"></div></div>'
+    + '<button class="btn" id="logout">Salir de la cuenta</button>';
+  const f = $('#pjf'); wirePjForm(f);
+  f.onsubmit = async e => {
+    e.preventDefault(); const d = pjData(f); if (d.nombre.length < 2) return err($('#pjmsg'), 'Escribí el nombre.');
+    const q = S.editPj ? sb.from('personajes').update(d).eq('id', S.editPj) : sb.from('personajes').insert({ ...d, dueno: S.user.id, principal: false });
+    const { error } = await q; if (error) return err($('#pjmsg'), /unique/i.test(error.message) ? 'Ese nombre ya está cargado.' : error);
+    S.editPj = null; await loadMe(); refreshNav(); renderCuenta();
+  };
+  if ($('#pjcancel')) $('#pjcancel').onclick = () => { S.editPj = null; renderCuenta(); };
+  $('#logout').onclick = logout;
+  w.onclick = async e => {
+    const t = e.target.closest('[data-pjed],[data-pjmain],[data-pjdel]'); if (!t) return;
+    if (t.dataset.pjed) { S.editPj = t.dataset.pjed; renderCuenta(); $('#pjf').scrollIntoView({ behavior: 'smooth' }); return; }
+    if (t.dataset.pjmain) { await sb.from('personajes').update({ principal: false }).eq('dueno', S.user.id); await sb.from('personajes').update({ principal: true }).eq('id', t.dataset.pjmain); }
+    if (t.dataset.pjdel && confirm('¿Borrar este personaje? Se borran también sus inscripciones.')) await sb.from('personajes').delete().eq('id', t.dataset.pjdel);
+    await loadMe(); refreshNav(); renderCuenta();
+  };
+}
+
+/* ---------- eventos ---------- */
+const coreN = id => S.cores.find(c => c.id === id)?.nombre || 'Toda la guild';
+function evForm(ev) {
+  ev = ev || {}; const def = new Date(); def.setDate(def.getDate() + 1); def.setHours(21, 0, 0, 0);
+  return '<form id="evf" class="frm"><label>Título<input name="titulo" required maxlength="80" value="' + esc(ev.titulo || '') + '" placeholder="Hyjal semana 3"></label>'
+    + '<label>Raid<select name="raid">' + Object.entries(RAIDS).map(([k, r]) => '<option value="' + k + '"' + (k === ev.raid ? ' selected' : '') + '>' + r.n + '</option>').join('') + '</select></label>'
+    + '<label>Core<select name="core"><option value="">Toda la guild</option>' + S.cores.map(c => '<option value="' + c.id + '"' + (c.id === ev.core_id ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('') + '</select></label>'
+    + '<label>Fecha y hora (tu horario)<input type="datetime-local" name="inicio" required value="' + toLocalInput(ev.inicio || def) + '"></label>'
+    + '<label class="full">Notas<textarea name="notas" maxlength="1000">' + esc(ev.notas || '') + '</textarea></label>'
+    + '<div class="row full"><button class="btn pri">' + (ev.id ? 'Guardar cambios' : 'Crear evento') + '</button><button type="button" class="btn" id="evcancel">Cancelar</button></div></form><div id="evmsg"></div>';
+}
+const evData = f => ({ titulo: f.titulo.value.trim(), raid: f.raid.value, core_id: f.core.value || null, inicio: new Date(f.inicio.value).toISOString(), notas: f.notas.value.trim() || null });
+
+async function renderEventos() {
+  const w = $('#evw');
+  if (!isMiembro()) { w.innerHTML = '<h1>Eventos</h1><div class="msg">Tu cuenta está esperando que un officer la apruebe. Cuando te aprueben vas a poder anotarte acá.</div>'; return; }
+  if (S.evId) return renderEvento(S.evId);
+  w.innerHTML = '<div class="row sp"><div><h1>Eventos</h1><p class="mute">Anotate a las raids y mirá qué cayó en cada una.</p></div>' + (isOfficer() ? '<button class="btn pri" id="evnew">Nuevo evento</button>' : '') + '</div><div id="evformw"></div>'
+    + '<div class="tabs" role="tablist">' + [['prox', 'Próximos'], ['pas', 'Pasados'], ['hist', 'Historial de loot']].map(([k, n]) => '<button role="tab" data-evtab="' + k + '" aria-selected="' + (S.evTab === k) + '">' + n + '</button>').join('') + '</div><div id="evlist"><p class="mute">Cargando…</p></div>';
+  w.onclick = e => {
+    const t = e.target.closest('[data-evtab],[data-ev],#evnew'); if (!t) return;
+    if (t.id === 'evnew') { $('#evformw').innerHTML = '<div class="pnl">' + evForm() + '</div>'; wireEvForm(); return; }
+    if (t.dataset.evtab) { S.evTab = t.dataset.evtab; renderEventos(); return; }
+    if (t.dataset.ev) { S.evId = t.dataset.ev; renderEvento(S.evId); window.scrollTo(0, 0); }
+  };
+  if (S.evTab === 'hist') return renderHist();
+  const now = new Date(Date.now() - 6 * 3600e3).toISOString();
+  let q = sb.from('eventos').select('*, inscripciones(estado, rol)');
+  q = S.evTab === 'prox' ? q.gte('inicio', now).order('inicio') : q.lt('inicio', now).order('inicio', { ascending: false }).limit(60);
+  const { data, error } = await q; if (error) return err($('#evlist'), error);
+  $('#evlist').innerHTML = data.length ? '<div class="evs">' + data.map(ev => {
+    const a = ev.inscripciones.filter(i => i.estado === 'anotado'), n = r => a.filter(i => i.rol === r).length;
+    return '<button class="ev" data-ev="' + ev.id + '" style="--c:' + RAIDS[ev.raid]?.c + '"><b>' + esc(ev.titulo) + '</b><span class="mute">' + (RAIDS[ev.raid]?.n || ev.raid) + ' · ' + esc(coreN(ev.core_id)) + '</span><span>' + fdt(ev.inicio) + (ev.cerrado ? ' <span class="tag">Cerrado</span>' : '') + '</span><span class="cnt"><span>' + n('tank') + ' tanques</span><span>' + n('healer') + ' healers</span><span>' + n('dps') + ' DPS</span><span class="mute">' + ev.inscripciones.filter(i => i.estado === 'tentativo').length + ' tent.</span></span></button>';
+  }).join('') + '</div>' : '<div class="empty">' + (S.evTab === 'prox' ? 'No hay eventos próximos.' : 'Todavía no hay eventos pasados.') + '</div>';
+}
+function wireEvForm(ev) {
+  $('#evcancel').onclick = () => ev ? renderEvento(ev.id) : ($('#evformw').innerHTML = '');
+  $('#evf').onsubmit = async e => {
+    e.preventDefault(); const d = evData(e.target); if (!d.titulo) return;
+    const r = ev ? await sb.from('eventos').update(d).eq('id', ev.id) : await sb.from('eventos').insert(d).select().single();
+    if (r.error) return err($('#evmsg'), r.error);
+    S.evId = ev ? ev.id : r.data.id; renderEvento(S.evId);
+  };
+}
+
+async function renderEvento(id) {
+  const w = $('#evw'); w.innerHTML = '<p class="mute">Cargando…</p>';
+  const [{ data: ev, error }, { data: ins }, { data: drops }, { data: pjs }] = await Promise.all([
+    sb.from('eventos').select('*').eq('id', id).single(),
+    sb.from('inscripciones').select('*, personajes(*)').eq('evento_id', id),
+    sb.from('drops').select('*, personajes(nombre, clase)').eq('evento_id', id).order('creado'),
+    sb.from('personajes').select('id, nombre, clase, rol, core_id').order('nombre')
+  ]);
+  if (error) return err(w, error);
+  const R = RAIDS[ev.raid] || RAIDS.otra;
+  const mine = ins.filter(i => S.mios.some(p => p.id === i.personaje_id));
+  const cur = mine[0]; const selPj = cur?.personaje_id || (S.mios.find(p => p.principal) || S.mios[0]).id;
+  const by = (est, rol) => ins.filter(i => i.estado === est && (!rol || (i.rol || i.personajes.rol) === rol));
+  const li = i => '<li>' + pjh(i.personajes) + '<span class="mute small">' + esc(i.personajes.spec || '') + (i.nota ? ' · ' + esc(i.nota) : '') + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-insdel="' + i.personaje_id + '" aria-label="Quitar">×</button>' : '') + '</li>';
+  const { data: plus } = await sb.from('loot_mas_uno').select('*');
+  const ms = Object.fromEntries((plus || []).map(p => [p.personaje_id, p.ms]));
+  const order = [...new Set([...R.b, ...drops.map(d => d.boss)])];
+  w.innerHTML = '<button class="btn sm" id="evback">← Eventos</button>'
+    + '<div class="row sp" style="margin-top:12px"><div><h1>' + esc(ev.titulo) + '</h1><p class="mute">' + R.n + ' · ' + esc(coreN(ev.core_id)) + ' · ' + fdt(ev.inicio) + (ev.cerrado ? ' · <span class="tag">Cerrado</span>' : '') + '</p></div>'
+    + (isOfficer() ? '<div class="row"><button class="btn" id="eved">Editar</button><button class="btn" id="evclose">' + (ev.cerrado ? 'Reabrir' : 'Cerrar inscripciones') + '</button><button class="btn dan" id="evdel">Borrar</button></div>' : '') + '</div>'
+    + (ev.notas ? '<div class="pnl" style="white-space:pre-wrap">' + esc(ev.notas) + '</div>' : '') + '<div id="evformw"></div>'
+    + '<h2>Mi inscripción</h2>' + (ev.cerrado && !isOfficer() ? '<p class="mute">Las inscripciones están cerradas.' + (cur ? ' Estás como <b>' + EST[cur.estado][0] + '</b>.' : '') + '</p>' :
+      '<div class="pnl"><form id="insf" class="frm"><label>Personaje<select name="pj">' + S.mios.map(p => '<option value="' + p.id + '"' + (p.id === selPj ? ' selected' : '') + '>' + esc(p.nombre) + ' (' + esc(p.spec) + ')</option>').join('') + '</select></label>'
+      + '<label>Rol en esta raid<select name="rol">' + Object.entries(ROL).map(([k, v]) => '<option value="' + k + '"' + (k === (cur?.rol || S.mios.find(p => p.id === selPj)?.rol) ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>'
+      + '<label class="full">Nota (opcional)<input name="nota" maxlength="120" value="' + esc(cur?.nota || '') + '" placeholder="Llego 15 min tarde"></label>'
+      + '<div class="row full">' + Object.entries(EST).map(([k, [n]]) => '<button class="btn' + (k === 'anotado' ? ' pri' : '') + '" name="est" value="' + k + '"' + (cur?.estado === k ? ' aria-pressed="true"' : '') + '>' + n + '</button>').join('') + (cur ? '<span class="mute small">Ahora: <b>' + EST[cur.estado][0] + '</b> con ' + esc(cur.personajes.nombre) + '</span>' : '') + '</div></form><div id="insmsg"></div></div>')
+    + '<h2>Anotados (' + by('anotado').length + ')</h2><div class="roster">' + ['tank', 'healer', 'dps'].map(r => '<div class="pnl"><h3>' + ROL[r] + ' · ' + by('anotado', r).length + '</h3><ul>' + by('anotado', r).map(li).join('') + '</ul></div>').join('') + '</div>'
+    + (by('tentativo').length ? '<h3>Tentativos</h3><div class="roster"><ul>' + by('tentativo').map(li).join('') + '</ul></div>' : '')
+    + (by('no').length ? '<h3 style="margin-top:14px">No van</h3><div class="roster"><ul>' + by('no').map(li).join('') + '</ul></div>' : '')
+    + '<h2>Loot</h2>' + (isOfficer() ? '<div class="pnl"><form id="dropf" class="frm"><label>Boss<input name="boss" list="bosslist" required value="' + esc(S.lastBoss || R.b[0] || '') + '"><datalist id="bosslist">' + R.b.map(b => '<option value="' + esc(b) + '">').join('') + '</datalist></label>'
+      + '<label>Item<input name="item" required maxlength="80" placeholder="Nombre del item"></label>'
+      + '<label>Se lo llevó<select name="pj"><option value="">Nadie (DE / banco)</option><optgroup label="Anotados">' + by('anotado').map(i => '<option value="' + i.personaje_id + '">' + esc(i.personajes.nombre) + '</option>').join('') + '</optgroup><optgroup label="Todos">' + pjs.map(p => '<option value="' + p.id + '">' + esc(p.nombre) + '</option>').join('') + '</optgroup></select></label>'
+      + '<label>Tipo<select name="tipo"><option>MS</option><option>OS</option><option value="libre">Libre</option><option>DE</option><option value="banco">Banco</option></select></label>'
+      + '<div class="row full"><button class="btn pri">Agregar drop</button></div></form><div id="dropmsg"></div></div>' : '')
+    + (drops.length ? order.filter(b => drops.some(d => d.boss === b)).map(b => '<div class="pnl"><h3>' + esc(b) + '</h3>' + drops.filter(d => d.boss === b).map(d => '<div class="drop"><span>' + esc(d.item) + '</span><span>' + pjh(d.personajes) + '</span><span class="tag">' + esc(d.tipo) + (d.personaje_id && ms[d.personaje_id] ? ' · +' + ms[d.personaje_id] : '') + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-dropdel="' + d.id + '" aria-label="Borrar drop">×</button>' : '<span></span>') + '</div>').join('') + '</div>').join('') : '<div class="empty">Todavía no se cargó loot para este evento.</div>');
+
+  $('#evback').onclick = () => { S.evId = null; renderEventos(); };
+  if (isOfficer()) {
+    $('#eved').onclick = () => { $('#evformw').innerHTML = '<div class="pnl">' + evForm(ev) + '</div>'; wireEvForm(ev); };
+    $('#evclose').onclick = async () => { await sb.from('eventos').update({ cerrado: !ev.cerrado }).eq('id', id); renderEvento(id); };
+    $('#evdel').onclick = async () => { if (!confirm('¿Borrar el evento con sus inscripciones y su loot?')) return; await sb.from('eventos').delete().eq('id', id); S.evId = null; renderEventos(); };
+    $('#dropf').onsubmit = async e => {
+      e.preventDefault(); const f = e.target; S.lastBoss = f.boss.value.trim();
+      const { error } = await sb.from('drops').insert({ evento_id: id, boss: S.lastBoss, item: f.item.value.trim(), personaje_id: f.pj.value || null, tipo: f.tipo.value });
+      if (error) return err($('#dropmsg'), error); renderEvento(id);
+    };
+  }
+  const insf = $('#insf');
+  if (insf) {
+    insf.pj.onchange = () => { insf.rol.value = S.mios.find(p => p.id === insf.pj.value)?.rol || 'dps'; };
+    insf.onsubmit = async e => {
+      e.preventDefault(); const est = e.submitter?.value || 'anotado';
+      const others = mine.filter(i => i.personaje_id !== insf.pj.value).map(i => i.personaje_id);
+      if (others.length) await sb.from('inscripciones').delete().eq('evento_id', id).in('personaje_id', others);
+      const { error } = await sb.from('inscripciones').upsert({ evento_id: id, personaje_id: insf.pj.value, estado: est, rol: insf.rol.value, nota: insf.nota.value.trim() || null, actualizado: new Date().toISOString() });
+      if (error) return err($('#insmsg'), error); renderEvento(id);
+    };
+  }
+  w.onclick = async e => {
+    const t = e.target.closest('[data-insdel],[data-dropdel]'); if (!t) return;
+    if (t.dataset.insdel) await sb.from('inscripciones').delete().eq('evento_id', id).eq('personaje_id', t.dataset.insdel);
+    if (t.dataset.dropdel) await sb.from('drops').delete().eq('id', t.dataset.dropdel);
+    renderEvento(id);
+  };
+}
+
+async function renderHist() {
+  const el = $('#evlist');
+  const [{ data, error }, { data: plus }, { data: pjs }] = await Promise.all([
+    sb.from('drops').select('*, personajes(nombre, clase), eventos(titulo, raid, inicio, core_id)').order('creado', { ascending: false }).limit(1000),
+    sb.from('loot_mas_uno').select('*'),
+    sb.from('personajes').select('id, nombre, clase')
+  ]);
+  if (error) return err(el, error);
+  const pm = Object.fromEntries(pjs.map(p => [p.id, p]));
+  const top = (plus || []).filter(p => pm[p.personaje_id]).sort((a, b) => b.ms - a.ms || b.total - a.total);
+  el.innerHTML = '<div class="pnl"><div class="frm"><label>Jugador<input id="hq" placeholder="Nombre"></label><label>Raid<select id="hr"><option value="">Todas</option>' + Object.entries(RAIDS).map(([k, r]) => '<option value="' + k + '">' + r.n + '</option>').join('') + '</select></label><label>Core<select id="hc"><option value="">Todos</option>' + S.cores.map(c => '<option value="' + c.id + '">' + esc(c.nombre) + '</option>').join('') + '</select></label><label>Boss o item<input id="hb" placeholder="Buscar"></label></div></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Evento</th><th>Boss</th><th>Item</th><th>Jugador</th><th>Tipo</th></tr></thead><tbody id="hbody"></tbody></table></div>'
+    + '<h2>Loot +1 por jugador</h2><div class="tw"><table><thead><tr><th>Jugador</th><th>MS (+1)</th><th>Total</th><th>Último</th></tr></thead><tbody>' + top.map(p => '<tr><td>' + pjh(pm[p.personaje_id]) + '</td><td><b>+' + p.ms + '</b></td><td>' + p.total + '</td><td>' + fdts(p.ultimo) + '</td></tr>').join('') + '</tbody></table></div>';
+  const draw = () => {
+    const q = $('#hq').value.toLowerCase(), r = $('#hr').value, c = $('#hc').value, b = $('#hb').value.toLowerCase();
+    const rows = data.filter(d => (!q || (d.personajes?.nombre || '').toLowerCase().includes(q)) && (!r || d.eventos?.raid === r) && (!c || d.eventos?.core_id === c) && (!b || (d.boss + ' ' + d.item).toLowerCase().includes(b)));
+    $('#hbody').innerHTML = rows.map(d => '<tr><td>' + fdts(d.eventos?.inicio || d.creado) + '</td><td>' + esc(d.eventos?.titulo) + '</td><td>' + esc(d.boss) + '</td><td>' + esc(d.item) + '</td><td>' + pjh(d.personajes) + '</td><td><span class="tag">' + esc(d.tipo) + '</span></td></tr>').join('') || '<tr><td colspan="6" class="mute">Sin resultados.</td></tr>';
+  };
+  for (const i of ['#hq', '#hr', '#hc', '#hb']) $(i).oninput = draw; draw();
+}
+
+/* ---------- officers ---------- */
+async function renderOfficers() {
+  const w = $('#ofw'); if (!isOfficer()) { w.innerHTML = ''; return; }
+  w.innerHTML = '<h1>Officers</h1><p class="mute">Solo lo ven officers y admins.</p><div class="tabs" role="tablist">' + [['cuentas', 'Cuentas'], ['cores', 'Cores'], ['notas', 'Notas'], ['ingresos', 'Ingresos'], ['registro', 'Registro']].map(([k, n]) => '<button role="tab" data-oftab="' + k + '" aria-selected="' + (S.ofTab === k) + '">' + n + '</button>').join('') + '</div><div id="ofb"><p class="mute">Cargando…</p></div>';
+  w.onclick = e => { const t = e.target.closest('[data-oftab]'); if (t) { S.ofTab = t.dataset.oftab; renderOfficers(); } };
+  ({ cuentas: ofCuentas, cores: ofCores, notas: ofNotas, ingresos: ofIngresos, registro: ofRegistro })[S.ofTab]();
+}
+async function ofCuentas() {
+  const el = $('#ofb');
+  const [{ data: per, error }, { data: pjs }] = await Promise.all([sb.from('perfiles').select('*').order('creado'), sb.from('personajes').select('*').order('principal', { ascending: false })]);
+  if (error) return err(el, error);
+  const ord = { pendiente: 0, admin: 1, officer: 2, raider: 3 };
+  per.sort((a, b) => ord[a.rango] - ord[b.rango]);
+  el.innerHTML = (per.some(p => p.rango === 'pendiente') ? '<div class="msg">Hay cuentas pendientes de aprobar: pasalas a <b>Raider</b> para que puedan anotarse.</div>' : '')
+    + '<div class="tw"><table><thead><tr><th>Discord</th><th>Personajes</th><th>Rango</th><th>Alta</th></tr></thead><tbody>' + per.map(p => '<tr><td>' + esc(p.discord_nombre) + '</td><td>' + pjs.filter(x => x.dueno === p.id).map(x => pjh(x) + ' <span class="mute small">' + esc(x.spec) + '</span>').join('<br>') + '</td><td>'
+      + (isAdmin() && p.id !== S.user.id ? '<select data-rango="' + p.id + '" aria-label="Rango de ' + esc(p.discord_nombre) + '">' + Object.entries(RANGO).map(([k, v]) => '<option value="' + k + '"' + (k === p.rango ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>' : '<span class="tag">' + RANGO[p.rango] + '</span>')
+      + '</td><td class="small mute">' + fdts(p.creado) + '</td></tr>').join('') + '</tbody></table></div>' + (isAdmin() ? '' : '<p class="mute small">Los rangos solo los cambia un admin.</p>') + '<div id="ofmsg"></div>';
+  el.onchange = async e => { const s = e.target.closest('[data-rango]'); if (!s) return; const { error } = await sb.from('perfiles').update({ rango: s.value }).eq('id', s.dataset.rango); if (error) return err($('#ofmsg'), error); ofCuentas(); };
+}
+async function ofCores() {
+  const el = $('#ofb');
+  const [{ data: cores }, { data: pjs }] = await Promise.all([sb.from('cores').select('*').order('nombre'), sb.from('personajes').select('*').order('nombre')]);
+  S.cores = cores || [];
+  el.innerHTML = '<div class="pnl"><form id="coref" class="frm"><label>Nuevo core<input name="n" required maxlength="40" placeholder="Core 1"></label><label>Descripción<input name="d" maxlength="120" placeholder="Hyjal 20 · miércoles"></label><div class="row"><button class="btn pri">Crear core</button></div></form><div id="coremsg"></div></div>'
+    + '<div class="roster">' + S.cores.map(c => { const m = pjs.filter(p => p.core_id === c.id); return '<div class="pnl"><div class="row sp"><h3>' + esc(c.nombre) + ' · ' + m.length + '</h3><button class="btn sm dan" data-coredel="' + c.id + '">Borrar</button></div><p class="mute small">' + esc(c.descripcion || '') + '</p><p class="small">' + ['tank', 'healer', 'dps'].map(r => m.filter(p => p.rol === r).length + ' ' + ROL[r]).join(' · ') + '</p><ul>' + m.map(p => '<li>' + pjh(p) + '<span class="mute small">' + esc(p.spec) + '</span></li>').join('') + '</ul></div>'; }).join('') + '</div>'
+    + '<h2>Asignar personajes a cores</h2><div class="tw"><table><thead><tr><th>Personaje</th><th>Spec</th><th>Rol</th><th>Core</th></tr></thead><tbody>' + pjs.map(p => '<tr><td>' + pjh(p) + '</td><td>' + esc(p.spec) + '</td><td>' + ROL[p.rol] + '</td><td><select data-pjcore="' + p.id + '" aria-label="Core de ' + esc(p.nombre) + '"><option value="">Sin core</option>' + S.cores.map(c => '<option value="' + c.id + '"' + (c.id === p.core_id ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('') + '</select></td></tr>').join('') + '</tbody></table></div>';
+  $('#coref').onsubmit = async e => { e.preventDefault(); const { error } = await sb.from('cores').insert({ nombre: e.target.n.value.trim(), descripcion: e.target.d.value.trim() || null }); if (error) return err($('#coremsg'), error); ofCores(); };
+  el.onchange = async e => { const s = e.target.closest('[data-pjcore]'); if (!s) return; await sb.from('personajes').update({ core_id: s.value || null }).eq('id', s.dataset.pjcore); ofCores(); };
+  el.onclick = async e => { const t = e.target.closest('[data-coredel]'); if (!t || !confirm('¿Borrar este core? Los personajes quedan sin core.')) return; await sb.from('cores').delete().eq('id', t.dataset.coredel); ofCores(); };
+}
+async function ofNotas() {
+  const el = $('#ofb');
+  const { data, error } = await sb.from('notas_officers').select('*, perfiles(discord_nombre)').order('creado', { ascending: false });
+  if (error) return err(el, error);
+  el.innerHTML = '<div class="pnl"><form id="notaf" class="frm"><label class="full">Título<input name="t" required maxlength="80"></label><label class="full">Contenido<textarea name="c" maxlength="4000"></textarea></label><div class="row"><button class="btn pri">Guardar nota</button></div></form></div>'
+    + (data.length ? data.map(n => '<div class="pnl"><div class="row sp"><h3>' + esc(n.titulo) + '</h3><button class="btn sm dan" data-notadel="' + n.id + '">Borrar</button></div><p class="mute small">' + esc(n.perfiles?.discord_nombre || '') + ' · ' + fdts(n.creado) + '</p><div style="white-space:pre-wrap">' + esc(n.contenido || '') + '</div></div>').join('') : '<div class="empty">Sin notas todavía.</div>');
+  $('#notaf').onsubmit = async e => { e.preventDefault(); await sb.from('notas_officers').insert({ titulo: e.target.t.value.trim(), contenido: e.target.c.value.trim() }); ofNotas(); };
+  el.onclick = async e => { const t = e.target.closest('[data-notadel]'); if (!t || !confirm('¿Borrar la nota?')) return; await sb.from('notas_officers').delete().eq('id', t.dataset.notadel); ofNotas(); };
+}
+async function ofIngresos() {
+  const el = $('#ofb');
+  const { data, error } = await sb.from('ingresos').select('fecha, usuario, perfiles(discord_nombre)').order('fecha', { ascending: false }).limit(300);
+  if (error) return err(el, error);
+  el.innerHTML = '<p class="mute small">Últimas 300 entradas a la web.</p><div class="tw"><table><thead><tr><th>Fecha</th><th>Cuenta</th></tr></thead><tbody>' + data.map(i => '<tr><td>' + fdts(i.fecha) + '</td><td>' + esc(i.perfiles?.discord_nombre) + '</td></tr>').join('') + '</tbody></table></div>';
+}
+async function ofRegistro() {
+  const el = $('#ofb');
+  const [{ data, error }, { data: per }] = await Promise.all([sb.from('auditoria').select('*').order('fecha', { ascending: false }).limit(300), sb.from('perfiles').select('id, discord_nombre')]);
+  if (error) return err(el, error);
+  const pn = Object.fromEntries(per.map(p => [p.id, p.discord_nombre]));
+  const AC = { INSERT: 'creó', UPDATE: 'cambió', DELETE: 'borró' };
+  const desc = a => { const r = a.despues || a.antes || {}; return esc(r.titulo || r.nombre || r.item || (r.estado ? r.estado : '') || r.rango || ''); };
+  el.innerHTML = '<p class="mute small">Últimos 300 cambios: quién creó, cambió o borró cada cosa.</p><div class="tw"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Acción</th><th>Tabla</th><th>Detalle</th></tr></thead><tbody>' + data.map(a => '<tr><td>' + fdts(a.fecha) + '</td><td>' + esc(pn[a.usuario] || 'sistema') + '</td><td>' + AC[a.accion] + '</td><td>' + esc(a.tabla) + '</td><td>' + desc(a) + '</td></tr>').join('') + '</tbody></table></div>';
+}
+
+mountViews();
+boot();

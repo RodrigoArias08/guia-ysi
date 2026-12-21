@@ -123,18 +123,15 @@ body.locked>*:not(.gate):not(svg):not(script):not(style){display:none!important}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="stylesheet" href="app.css">
 </head>
 <body class="locked">
 <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gtitle">
- <form id="gform" class="gbox" novalidate>
+ <div class="gbox">
   <img src="img/logo.webp" alt="Emblema de la guild YSI" width="140" height="140">
-  <h1 id="gtitle">¿Quién está viendo?</h1>
-  <p>Poné el nombre de tu personaje para entrar a las guías de la guild.</p>
-  <label for="gname" class="sr">Nombre del personaje</label>
-  <input id="gname" name="gname" maxlength="24" autocomplete="nickname" placeholder="Nombre del personaje" required>
-  <p id="gerr" class="gerr" aria-live="polite"></p>
-  <button type="submit">Entrar</button>
- </form>
+  <h1 id="gtitle">Guild YSI</h1>
+  <div id="gstep" class="gf" aria-live="polite"><p>Cargando…</p></div>
+ </div>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <pattern id="tx-grass" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="8" cy="10" r="9" fill="#0b1a0d" opacity=".35"/><circle cx="34" cy="6" r="7" fill="#6f9a4c" opacity=".18"/><circle cx="52" cy="22" r="11" fill="#0b1a0d" opacity=".3"/><circle cx="22" cy="34" r="10" fill="#7fae55" opacity=".14"/><circle cx="46" cy="50" r="8" fill="#0b1a0d" opacity=".32"/><circle cx="10" cy="54" r="12" fill="#5d8a3e" opacity=".16"/><circle cx="60" cy="60" r="6" fill="#7fae55" opacity=".16"/><circle cx="30" cy="58" r="5" fill="#0b1a0d" opacity=".25"/></pattern>
@@ -932,18 +929,12 @@ function bshow(bid,scroll){
  $('#bbp').innerHTML=wgl(b.id)+card(b);wm('#bbp');colorize($('#bbp'));texture($('#bbp'));
  if(scroll)$('#bbosses').scrollIntoView({behavior:'smooth'});}
 bshow('chillhowl');
+window.YSIB={hyjal:B.map(x=>x.n.split(' (')[0].split(',')[0]),barrow:BB.map(x=>x.n.split(' (')[0].split(',')[0])};
 document.addEventListener('click',e=>{const u=e.target.closest('[data-butil]');if(u){butil(u.dataset.butil);return}
  const t=e.target.closest('[data-bboss],[data-bwing]');if(!t)return;
  if(t.dataset.bboss)bshow(t.dataset.bboss,!t.closest('#bbosses'));else bshow(BB.find(x=>x.w===t.dataset.bwing).id,false);});
 document.addEventListener('keydown',e=>{const t=e.target.closest('#broute .n');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
-cons();let ME=null;const KEY='ysi-nombre';
-function getName(){try{return localStorage.getItem(KEY)}catch(e){try{return sessionStorage.getItem(KEY)}catch(e2){return null}}}
-function setName(n){try{localStorage.setItem(KEY,n)}catch(e){try{sessionStorage.setItem(KEY,n)}catch(e2){}}}
-function unlock(){document.body.classList.remove('locked');const m=$('#me');m.textContent='Hola, '+ME;m.hidden=false}
-function lockGate(){document.body.classList.add('locked');const i=$('#gname');i.value=ME||'';setTimeout(()=>i.focus(),50)}
-$('#gform').addEventListener('submit',e=>{e.preventDefault();const v=$('#gname').value.replace(/\s+/g,' ').trim();if(v.length<2){$('#gerr').textContent='Escribí tu nombre para entrar.';return}$('#gerr').textContent='';const first=!ME;ME=v.slice(0,24);setName(ME);unlock();if(first){raid('home');window.scrollTo(0,0)}});
-$('#me').addEventListener('click',()=>lockGate());
-ME=getName();if(ME&&ME.trim())unlock();else{ME=null;lockGate()}
+cons();
 $('#ony-bp').innerHTML=wgl("onyxia")+card(O);wm('#ony-bp');colorize($('#ony-bp'));texture($('#ony-bp'));colorize($('#comp'));colorize(document.querySelector('#raid-onyxia table'));
 const h=location.hash.slice(1);show(B.some(x=>x.id===h)?h:'bandalar',false);if(h==='barrow'||h==='onyxia'||h==='cons'||h==='loot'||h==='bis'||h==='raids'){raid(h);}else if(B.some(x=>x.id===h))raid('hyjal');else raid('home');
 }
@@ -1023,5 +1014,6 @@ document.addEventListener('click',e=>{if(!e.target.closest('#raid-bis'))return;
 
 nav();
 })();</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
