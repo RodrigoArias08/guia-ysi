@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { LOOT, TOKG } from './loot-data.js?v=5';
+import { LOOT, TOKG } from './loot-data.js?v=6';
 
 const sb = createClient('https://oltpuwzjijosqapzxxnq.supabase.co', 'sb_publishable_EBAZJe6Xtm7xPjGNIZE_Yg_DiWDMhZA');
 const $ = s => document.querySelector(s);
@@ -248,25 +248,34 @@ function wireEvForm(ev) {
 
 async function renderEvento(id) {
   const w = $('#evw'); w.innerHTML = '<p class="mute">Cargando…</p>';
-  const [{ data: ev, error }, { data: ins }, { data: drops }, { data: pjs }] = await Promise.all([
+  const [{ data: ev, error }, { data: ins }, { data: drops }, { data: pjs }, { data: invs }, { data: bisRows }] = await Promise.all([
     sb.from('eventos').select('*').eq('id', id).single(),
     sb.from('inscripciones').select('*, personajes(*)').eq('evento_id', id),
     sb.from('drops').select('*, personajes(nombre, clase)').eq('evento_id', id).order('creado'),
-    sb.from('personajes').select('id, nombre, clase, rol, core_id').order('nombre')
+    sb.from('personajes').select('id, nombre, clase, rol, core_id').order('nombre'),
+    sb.from('evento_invitados').select('*').eq('evento_id', id).order('creado'),
+    sb.from('bis').select('personaje_id, item')
   ]);
-  const { data: bisRows } = await sb.from('bis').select('personaje_id, item');
+  if (error) return err(w, error);
   const BIS = bisIndex(pjs || [], bisRows || []);
   const pjById = Object.fromEntries((pjs || []).map(p => [p.id, p]));
   const cat = catOf(ev.raid);
-  if (error) return err(w, error);
   const R = RAIDS[ev.raid] || RAIDS.otra;
+  const inv = invs || [];
+  // +1 de esta raid: cada raid arranca con todos en +0; solo suma MS
+  const key = d => d.personaje_id ? 'p:' + d.personaje_id : d.invitado ? 'i:' + d.invitado.toLowerCase() : null;
+  const plus = {}; for (const d of drops) if (d.tipo === 'MS' && key(d)) plus[key(d)] = (plus[key(d)] || 0) + 1;
+  const pp = k => plus[k] || 0;
+  const badge = k => '<span class="tag' + (pp(k) ? ' warn' : '') + '" title="+1 de esta raid">+' + pp(k) + '</span>';
   const mine = ins.filter(i => S.mios.some(p => p.id === i.personaje_id));
   const cur = mine[0]; const selPj = cur?.personaje_id || (S.mios.find(p => p.principal) || S.mios[0]).id;
   const by = (est, rol) => ins.filter(i => i.estado === est && (!rol || (i.rol || i.personajes.rol) === rol));
-  const li = i => '<li>' + pjh(i.personajes) + '<span class="mute small">' + esc(i.personajes.spec || '') + (i.nota ? ' · ' + esc(i.nota) : '') + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-insdel="' + i.personaje_id + '" aria-label="Quitar">×</button>' : '') + '</li>';
-  const { data: plus } = await sb.from('loot_mas_uno').select('*');
-  const ms = Object.fromEntries((plus || []).map(p => [p.personaje_id, p.ms]));
+  const li = i => '<li><span>' + pjh(i.personajes) + ' <span class="mute small">' + esc(i.personajes.spec || '') + (i.nota ? ' · ' + esc(i.nota) : '') + '</span></span><span class="row">' + (i.estado === 'anotado' ? badge('p:' + i.personaje_id) : '') + (isOfficer() ? '<button class="btn sm dan" data-insdel="' + i.personaje_id + '" aria-label="Quitar">×</button>' : '') + '</span></li>';
+  const ili = g => '<li><span>' + pjh(g) + ' <span class="tag">Invitado</span> <span class="mute small">' + esc(g.nota || '') + '</span></span><span class="row">' + badge('i:' + g.nombre.toLowerCase()) + (isAdmin() ? '<button class="btn sm dan" data-invdel="' + g.id + '" aria-label="Quitar invitado">×</button>' : '') + '</span></li>';
+  const invR = r => inv.filter(g => g.rol === r);
+  const total = by('anotado').length + inv.length;
   const order = [...new Set([...R.b, ...drops.map(d => d.boss)])];
+  const who = d => d.personaje_id ? pjh(d.personajes) : d.invitado ? pjh({ nombre: d.invitado, clase: inv.find(g => g.nombre.toLowerCase() === d.invitado.toLowerCase())?.clase }) + ' <span class="mute small">(inv.)</span>' : '<span class="mute">—</span>';
   w.innerHTML = '<button class="btn sm" id="evback">← Eventos</button>'
     + '<div class="row sp" style="margin-top:12px"><div><h1>' + esc(ev.titulo) + '</h1><p class="mute">' + R.n + ' · ' + esc(coreN(ev.core_id)) + ' · ' + fdt(ev.inicio) + (ev.cerrado ? ' · <span class="tag">Cerrado</span>' : '') + '</p></div>'
     + (isOfficer() ? '<div class="row"><button class="btn" id="eved">Editar</button><button class="btn" id="evclose">' + (ev.cerrado ? 'Reabrir' : 'Cerrar inscripciones') + '</button><button class="btn dan" id="evdel">Borrar</button></div>' : '') + '</div>'
@@ -276,36 +285,50 @@ async function renderEvento(id) {
       + '<label>Rol en esta raid<select name="rol">' + Object.entries(ROL).map(([k, v]) => '<option value="' + k + '"' + (k === (cur?.rol || S.mios.find(p => p.id === selPj)?.rol) ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>'
       + '<label class="full">Nota (opcional)<input name="nota" maxlength="120" value="' + esc(cur?.nota || '') + '" placeholder="Llego 15 min tarde"></label>'
       + '<div class="row full">' + Object.entries(EST).map(([k, [n]]) => '<button class="btn' + (k === 'anotado' ? ' pri' : '') + '" name="est" value="' + k + '"' + (cur?.estado === k ? ' aria-pressed="true"' : '') + '>' + n + '</button>').join('') + (cur ? '<span class="mute small">Ahora: <b>' + EST[cur.estado][0] + '</b> con ' + esc(cur.personajes.nombre) + '</span>' : '') + '</div></form><div id="insmsg"></div></div>')
-    + '<h2>Anotados (' + by('anotado').length + ')</h2><div class="roster">' + ['tank', 'healer', 'dps'].map(r => '<div class="pnl"><h3>' + ROL[r] + ' · ' + by('anotado', r).length + '</h3><ul>' + by('anotado', r).map(li).join('') + '</ul></div>').join('') + '</div>'
+    + '<h2>Anotados (' + total + ')' + (inv.length ? ' <span class="mute small">' + inv.length + ' invitado' + (inv.length > 1 ? 's' : '') + '</span>' : '') + '</h2><p class="mute small">El número al lado de cada uno es su <b>+1 de esta raid</b>: solo suma lo que gana para MS y cada raid arranca en +0.</p>'
+    + '<div class="roster">' + ['tank', 'healer', 'dps'].map(r => '<div class="pnl"><h3>' + ROL[r] + ' · ' + (by('anotado', r).length + invR(r).length) + '</h3><ul>' + by('anotado', r).map(li).join('') + invR(r).map(ili).join('') + '</ul></div>').join('') + '</div>'
+    + (isAdmin() ? '<div class="pnl"><h3>Agregar invitado</h3><form id="invf" class="frm"><label>Nombre<input name="nombre" required maxlength="24" autocomplete="off"></label><label>Clase<select name="clase">' + Object.keys(SPECS).map(c => '<option>' + c + '</option>').join('') + '</select></label><label>Rol<select name="rol">' + Object.entries(ROL).map(([k, v]) => '<option value="' + k + '"' + (k === 'dps' ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label><label>Nota<input name="nota" maxlength="80" placeholder="Pug de otra guild"></label><div class="row full"><button class="btn pri">Agregar invitado</button></div></form><div id="invmsg"></div></div>' : '')
     + (by('tentativo').length ? '<h3>Tentativos</h3><div class="roster"><ul>' + by('tentativo').map(li).join('') + '</ul></div>' : '')
     + (by('no').length ? '<h3 style="margin-top:14px">No van</h3><div class="roster"><ul>' + by('no').map(li).join('') + '</ul></div>' : '')
     + '<h2>Loot</h2>' + (isOfficer() ? '<div class="pnl"><form id="dropf" class="frm">'
       + (cat ? '<label>Boss<select name="boss">' + cat.map(c => '<option' + (c[0] === S.lastBoss ? ' selected' : '') + '>' + esc(c[0]) + '</option>').join('') + '</select></label>'
         : '<label>Boss<input name="boss" list="bosslist" required value="' + esc(S.lastBoss || R.b[0] || '') + '"><datalist id="bosslist">' + R.b.map(b => '<option value="' + esc(b) + '">').join('') + '</datalist></label>')
       + '<label>Item' + (cat ? '<select name="itemsel"></select>' : '') + '<input name="item" maxlength="80" placeholder="Nombre del item"' + (cat ? ' hidden' : ' required') + '></label>'
-      + '<label>Se lo llevó<select name="pj"></select></label>'
+      + '<label>Se lo llevó<select name="pj"></select><input name="invn" maxlength="24" placeholder="Nombre del invitado" hidden></label>'
       + '<label>Tipo<select name="tipo"><option>MS</option><option>OS</option><option value="libre">Libre</option><option>DE</option><option value="banco">Banco</option></select></label>'
       + '<div id="bisbox" class="full small"></div>'
-      + '<div class="row full"><button class="btn pri">Agregar drop</button>' + (cat ? '<span class="mute small">★ = alguien de la guild lo tiene en su BiS</span>' : '') + '</div></form><div id="dropmsg"></div></div>' : '')
-    + (drops.length ? order.filter(b => drops.some(d => d.boss === b)).map(b => '<div class="pnl"><h3>' + esc(b) + '</h3>' + drops.filter(d => d.boss === b).map(d => '<div class="drop"><span>' + (d.personaje_id && bisOf(BIS, d.item).has(d.personaje_id) ? '<span class="star" title="Lo tenía en su BiS">★</span> ' : '') + esc(d.item) + '</span><span>' + pjh(d.personajes) + '</span><span class="tag">' + esc(d.tipo) + (d.personaje_id && ms[d.personaje_id] ? ' · +' + ms[d.personaje_id] : '') + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-dropdel="' + d.id + '" aria-label="Borrar drop">×</button>' : '<span></span>') + '</div>').join('') + '</div>').join('') : '<div class="empty">Todavía no se cargó loot para este evento.</div>');
+      + '<div class="row full"><button class="btn pri">Agregar drop</button>' + (cat ? '<span class="mute small">★ = alguien de la guild lo tiene en su BiS · (+N) = su +1 en esta raid</span>' : '') + '</div></form><div id="dropmsg"></div></div>' : '')
+    + (drops.length ? order.filter(b => drops.some(d => d.boss === b)).map(b => '<div class="pnl"><h3>' + esc(b) + '</h3>' + drops.filter(d => d.boss === b).map(d => '<div class="drop"><span>' + (d.personaje_id && bisOf(BIS, d.item).has(d.personaje_id) ? '<span class="star" title="Lo tenía en su BiS">★</span> ' : '') + esc(d.item) + '</span><span>' + who(d) + '</span><span class="tag">' + esc(d.tipo) + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-dropdel="' + d.id + '" aria-label="Borrar drop">×</button>' : '<span></span>') + '</div>').join('') + '</div>').join('') : '<div class="empty">Todavía no se cargó loot para este evento.</div>');
 
   $('#evback').onclick = () => { S.evId = null; renderEventos(); };
+  const invf = $('#invf');
+  if (invf) invf.onsubmit = async e => {
+    e.preventDefault(); const n = invf.nombre.value.replace(/\s+/g, ' ').trim().slice(0, 24); if (n.length < 2) return;
+    const { error } = await sb.from('evento_invitados').insert({ evento_id: id, nombre: n, clase: invf.clase.value, rol: invf.rol.value, nota: invf.nota.value.trim() || null });
+    if (error) return err($('#invmsg'), /duplicate|unique/i.test(error.message) ? 'Ese invitado ya está en el evento.' : error); renderEvento(id);
+  };
   if (isOfficer()) {
     $('#eved').onclick = () => { $('#evformw').innerHTML = '<div class="pnl">' + evForm(ev) + '</div>'; wireEvForm(ev); };
     $('#evclose').onclick = async () => { await sb.from('eventos').update({ cerrado: !ev.cerrado }).eq('id', id); renderEvento(id); };
     $('#evdel').onclick = async () => { if (!confirm('¿Borrar el evento con sus inscripciones y su loot?')) return; await sb.from('eventos').delete().eq('id', id); S.evId = null; renderEventos(); };
     const f = $('#dropf');
     const anot = by('anotado');
+    const curItem = () => cat ? (f.itemsel.value === '__otro' ? f.item.value : f.itemsel.value) : f.item.value;
     const fillPj = () => {
-      const item = cat ? (f.itemsel.value === '__otro' ? f.item.value : f.itemsel.value) : f.item.value;
-      const bs = [...bisOf(BIS, item)].map(pid => pjById[pid]).filter(Boolean).sort((a, b) => (ms[a.id] || 0) - (ms[b.id] || 0));
+      const item = curItem();
+      const bs = [...bisOf(BIS, item)].map(pid => pjById[pid]).filter(Boolean).sort((a, b) => pp('p:' + a.id) - pp('p:' + b.id));
       const keep = f.pj.value;
-      const opt = p => '<option value="' + p.id + '">' + esc(p.nombre) + (ms[p.id] ? ' (+' + ms[p.id] + ')' : '') + '</option>';
+      const opt = p => '<option value="p:' + p.id + '">' + esc(p.nombre) + ' (+' + pp('p:' + p.id) + ')</option>';
+      const anotPjs = anot.map(i => pjById[i.personaje_id] || i.personajes);
       f.pj.innerHTML = '<option value="">Nadie (DE / banco)</option>' + (bs.length ? '<optgroup label="★ Lo tienen en BiS">' + bs.map(opt).join('') + '</optgroup>' : '')
-        + '<optgroup label="Anotados">' + anot.map(i => pjById[i.personaje_id] || i.personajes).map(opt).join('') + '</optgroup><optgroup label="Todos">' + pjs.map(opt).join('') + '</optgroup>';
-      if (keep && [...f.pj.options].some(o => o.value === keep)) f.pj.value = keep; else if (bs.length) f.pj.value = bs[0].id;
-      $('#bisbox').innerHTML = item ? (bs.length ? '<span class="star">★</span> En BiS de: ' + bs.map(p => pjh(p) + ' <span class="mute">' + (ms[p.id] ? '+' + ms[p.id] : '+0') + '</span>').join(' · ') + (bs.some(p => anot.some(i => i.personaje_id === p.id)) ? '' : ' <span class="mute">(ninguno anotado en este evento)</span>') : '<span class="mute">Nadie lo tiene en su BiS.</span>') : '';
+        + '<optgroup label="Anotados">' + anotPjs.map(opt).join('') + '</optgroup>'
+        + '<optgroup label="Invitados">' + inv.map(g => '<option value="i:' + esc(g.nombre) + '">' + esc(g.nombre) + ' (+' + pp('i:' + g.nombre.toLowerCase()) + ')</option>').join('') + '<option value="__inv">Invitado (escribir nombre)…</option></optgroup>'
+        + '<optgroup label="Todos">' + pjs.filter(p => !anotPjs.some(a => a.id === p.id)).map(opt).join('') + '</optgroup>';
+      if (keep && [...f.pj.options].some(o => o.value === keep)) f.pj.value = keep; else if (bs.length) f.pj.value = 'p:' + bs[0].id;
+      f.invn.hidden = f.pj.value !== '__inv'; f.invn.required = f.pj.value === '__inv';
+      $('#bisbox').innerHTML = item ? (bs.length ? '<span class="star">★</span> En BiS de: ' + bs.map(p => pjh(p) + ' <span class="mute">+' + pp('p:' + p.id) + '</span>').join(' · ') + (bs.some(p => anot.some(i => i.personaje_id === p.id)) ? '' : ' <span class="mute">(ninguno anotado en este evento)</span>') : '<span class="mute">Nadie lo tiene en su BiS.</span>') : '';
     };
+    f.pj.onchange = () => { const o = f.pj.value === '__inv'; f.invn.hidden = !o; f.invn.required = o; if (o) f.invn.focus(); };
     const fillItems = () => {
       const c = cat.find(x => x[0] === f.boss.value) || cat[0];
       f.itemsel.innerHTML = c[1].map(i => '<option value="' + esc(i[0]) + '">' + (bisOf(BIS, i[0]).size ? '★ ' : '') + esc(itemLabel(i)) + '</option>').join('') + '<option value="__otro">Otro…</option>';
@@ -318,8 +341,12 @@ async function renderEvento(id) {
     } else { f.item.oninput = fillPj; fillPj(); }
     f.onsubmit = async e => {
       e.preventDefault(); S.lastBoss = f.boss.value.trim();
-      const item = (cat && f.itemsel.value !== '__otro' ? f.itemsel.value : f.item.value).trim(); if (!item) return;
-      const { error } = await sb.from('drops').insert({ evento_id: id, boss: S.lastBoss, item, personaje_id: f.pj.value || null, tipo: f.tipo.value });
+      const item = curItem().trim(); if (!item) return;
+      const v = f.pj.value; let personaje_id = null, invitado = null;
+      if (v.startsWith('p:')) personaje_id = v.slice(2);
+      else if (v.startsWith('i:')) invitado = v.slice(2);
+      else if (v === '__inv') { invitado = f.invn.value.replace(/\s+/g, ' ').trim().slice(0, 24); if (!invitado) return; }
+      const { error } = await sb.from('drops').insert({ evento_id: id, boss: S.lastBoss, item, personaje_id, invitado, tipo: f.tipo.value });
       if (error) return err($('#dropmsg'), error); renderEvento(id);
     };
   }
@@ -335,9 +362,10 @@ async function renderEvento(id) {
     };
   }
   w.onclick = async e => {
-    const t = e.target.closest('[data-insdel],[data-dropdel]'); if (!t) return;
+    const t = e.target.closest('[data-insdel],[data-dropdel],[data-invdel]'); if (!t) return;
     if (t.dataset.insdel) await sb.from('inscripciones').delete().eq('evento_id', id).eq('personaje_id', t.dataset.insdel);
     if (t.dataset.dropdel) await sb.from('drops').delete().eq('id', t.dataset.dropdel);
+    if (t.dataset.invdel) await sb.from('evento_invitados').delete().eq('id', t.dataset.invdel);
     renderEvento(id);
   };
 }
@@ -353,11 +381,11 @@ async function renderHist() {
   const pm = Object.fromEntries(pjs.map(p => [p.id, p]));
   const top = (plus || []).filter(p => pm[p.personaje_id]).sort((a, b) => b.ms - a.ms || b.total - a.total);
   el.innerHTML = '<div class="pnl"><div class="frm"><label>Jugador<input id="hq" placeholder="Nombre"></label><label>Raid<select id="hr"><option value="">Todas</option>' + Object.entries(RAIDS).map(([k, r]) => '<option value="' + k + '">' + r.n + '</option>').join('') + '</select></label><label>Core<select id="hc"><option value="">Todos</option>' + S.cores.map(c => '<option value="' + c.id + '">' + esc(c.nombre) + '</option>').join('') + '</select></label><label>Boss o item<input id="hb" placeholder="Buscar"></label></div></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Evento</th><th>Boss</th><th>Item</th><th>Jugador</th><th>Tipo</th></tr></thead><tbody id="hbody"></tbody></table></div>'
-    + '<h2>Loot +1 por jugador</h2><div class="tw"><table><thead><tr><th>Jugador</th><th>MS (+1)</th><th>Total</th><th>Último</th></tr></thead><tbody>' + top.map(p => '<tr><td>' + pjh(pm[p.personaje_id]) + '</td><td><b>+' + p.ms + '</b></td><td>' + p.total + '</td><td>' + fdts(p.ultimo) + '</td></tr>').join('') + '</tbody></table></div>';
+    + '<h2>Items ganados por jugador (todas las raids)</h2><p class="mute small">El +1 de cada raid arranca en +0; esto es el total histórico.</p><div class="tw"><table><thead><tr><th>Jugador</th><th>MS</th><th>Total</th><th>Último</th></tr></thead><tbody>' + top.map(p => '<tr><td>' + pjh(pm[p.personaje_id]) + '</td><td><b>' + p.ms + '</b></td><td>' + p.total + '</td><td>' + fdts(p.ultimo) + '</td></tr>').join('') + '</tbody></table></div>';
   const draw = () => {
     const q = $('#hq').value.toLowerCase(), r = $('#hr').value, c = $('#hc').value, b = $('#hb').value.toLowerCase();
-    const rows = data.filter(d => (!q || (d.personajes?.nombre || '').toLowerCase().includes(q)) && (!r || d.eventos?.raid === r) && (!c || d.eventos?.core_id === c) && (!b || (d.boss + ' ' + d.item).toLowerCase().includes(b)));
-    $('#hbody').innerHTML = rows.map(d => '<tr><td>' + fdts(d.eventos?.inicio || d.creado) + '</td><td>' + esc(d.eventos?.titulo) + '</td><td>' + esc(d.boss) + '</td><td>' + esc(d.item) + '</td><td>' + pjh(d.personajes) + '</td><td><span class="tag">' + esc(d.tipo) + '</span></td></tr>').join('') || '<tr><td colspan="6" class="mute">Sin resultados.</td></tr>';
+    const rows = data.filter(d => (!q || (d.personajes?.nombre || d.invitado || '').toLowerCase().includes(q)) && (!r || d.eventos?.raid === r) && (!c || d.eventos?.core_id === c) && (!b || (d.boss + ' ' + d.item).toLowerCase().includes(b)));
+    $('#hbody').innerHTML = rows.map(d => '<tr><td>' + fdts(d.eventos?.inicio || d.creado) + '</td><td>' + esc(d.eventos?.titulo) + '</td><td>' + esc(d.boss) + '</td><td>' + esc(d.item) + '</td><td>' + (d.personaje_id ? pjh(d.personajes) : d.invitado ? esc(d.invitado) + ' <span class="mute small">(inv.)</span>' : '<span class="mute">—</span>') + '</td><td><span class="tag">' + esc(d.tipo) + '</span></td></tr>').join('') || '<tr><td colspan="6" class="mute">Sin resultados.</td></tr>';
   };
   for (const i of ['#hq', '#hr', '#hc', '#hb']) $(i).oninput = draw; draw();
 }

@@ -36,7 +36,7 @@
 .app .tag.ok{border-color:#2f6b4c;color:#7fe0a8}.app .tag.warn{border-color:#7a6420;color:#ffd166}.app .tag.bad{border-color:#7a2c2c;color:#ff9b8f}
 .app .roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .app .roster ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.app .roster li{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:#0e1424;border-radius:6px;font-size:14px}
+.app .roster li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;background:#0e1424;border-radius:6px;font-size:14px}
 .app .pj{font-weight:700}
 .app table{width:100%;border-collapse:collapse;font-size:14px}
 .app th,.app td{text-align:left;padding:8px;border-bottom:1px solid #222a44;vertical-align:top}
@@ -55,3 +55,4 @@
 .gbox .lnk{background:none!important;border:0!important;color:#9aa3b8!important;font-weight:400!important;font-size:14px!important;min-height:0!important;text-decoration:underline;cursor:pointer}
 .app .star{color:#f2c94c}
 @media(min-width:800px){.app #dropf{grid-template-columns:1.2fr 2fr 1.2fr .7fr}}
+.app .roster li .row{gap:6px;flex-wrap:nowrap}
