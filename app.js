@@ -295,7 +295,7 @@ async function loadBis() {
     }
   }
   const [{ data: pjs }, { data: rows }] = await Promise.all([
-    sb.from('personajes').select('id, dueno, nombre, clase, spec, rol').order('nombre'),
+    sb.from('personajes').select('id, dueno, nombre, clase, spec, rol, principal').order('nombre'),
     sb.from('bis').select('*').order('creado')
   ]);
   S.bis = { rows: rows || [], pjs: pjs || [] };
@@ -315,7 +315,7 @@ async function loadBis() {
 function bisPlayers() {
   const out = []; const usedStatic = new Set();
   for (const pj of S.bis.pjs) {
-    const rows = S.bis.rows.filter(r => r.personaje_id === pj.id); if (!rows.length) continue;
+    const rows = S.bis.rows.filter(r => r.personaje_id === pj.id); if (!rows.length && !(pj.dueno && pj.principal)) continue;
     const st = staticPlayers().find(x => sameName(x.n, pj.nombre)); if (st) usedStatic.add(st.id);
     out.push({
       id: st ? st.id : 'pj-' + pj.id.slice(0, 8), pjId: pj.id, dueno: pj.dueno, sinCuenta: !pj.dueno, n: pj.nombre, cls: pj.clase, spec: pj.spec || '', rol: pj.rol, col: CC[pj.clase] || '#fff',

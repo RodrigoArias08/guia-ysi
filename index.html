@@ -126,7 +126,7 @@ body.locked>*:not(.gate):not(svg):not(script):not(style){display:none!important}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<link rel="stylesheet" href="app.css?v=17">
+<link rel="stylesheet" href="app.css?v=18">
 <script>
 /* Recordar sección, boss y scroll (F5 y cambio de menú) */
 window.YSIS={
@@ -1034,6 +1034,7 @@ function player(p){
   items.map(i=>{const o=ALL.filter(x=>x.it.n===i.n&&x.p!==p).map(x=>x.p);return '<tr><td>'+(SL[PC(i)]||esc(PC(i)))+'</td><td class="pn" data-card="'+esc(i.n)+'">'+esc(i.n)+'</td>'+(hasE?'<td class="ench">'+esc(i.ench||'')+'</td>':'')+'<td><span class="rd" style="--c:'+RC[i.raid]+'"></span>'+esc(i.raid)+' · '+esc(i.boss)+(i.tier?' (token)':'')+'</td><td>'+o.map(who).join('')+'</td></tr>'}).join('')+'</tbody></table>';
  D.RAIDS.forEach(([r,c])=>{const li=p.items.filter(i=>i.raid===r).sort((a,b)=>bossIdx(r,a.boss)-bossIdx(r,b.boss));if(!li.length)return;
   h+='<section style="--c:'+c+'"><h2>'+esc(r)+'</h2><div class="grid">'+li.map(i=>'<div class="card" data-n="'+esc(i.n)+'"><div class="bh"><b>'+esc(i.boss)+'</b><span>'+(i.tier?'token de tier':'&nbsp;')+'</span></div>'+tip(i)+'</div>').join('')+'</div></section>';});
+ if(!items.length)h+='<div class="empty" style="margin-top:14px">Todavía no cargó su lista de BiS.'+(window.YSIBISEDIT&&YSIBISEDIT.can(p)?' Tocá <b>Editar lista</b> para armarla pieza por pieza.':'')+'</div>';
  $('#bis-main').innerHTML=h;
 }
 document.addEventListener('click',e=>{if(!e.target.closest('#raid-bis'))return;
@@ -1046,6 +1047,6 @@ document.addEventListener('click',e=>{if(!e.target.closest('#raid-bis'))return;
 window.YSIBISAPP={D,SL,set(P){PL=P;reAll();nav()},players:()=>PL,cur:()=>CUR,go(id){CUR=id;YSIS.bis=id;nav();YSIS.hash(id==='home'?'bis':'bis-'+id)},nav,tip};
 nav();
 })();</script>
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>
