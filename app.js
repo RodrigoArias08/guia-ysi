@@ -64,7 +64,7 @@ function mountViews() {
   document.addEventListener('click', e => {
     const b = e.target.closest('button[data-raid]'); if (!b) return;
     if (b.dataset.raid === 'eventos') { S.evId = null; YSIS.hash('eventos'); renderEventos(); }
-    if (b.dataset.raid === 'officers') { YSIS.hash('officers'); renderOfficers(); }
+    if (b.dataset.raid === 'officers') renderOfficers();
     if (b.dataset.raid === 'cuenta') renderCuenta();
   });
 }
@@ -126,7 +126,7 @@ function enter() {
   const h = location.hash.slice(1);
   if (h.startsWith('evento-')) { S.evId = h.slice(7); window.raid('eventos'); renderEventos(); }
   else if (h === 'eventos') { window.raid('eventos'); renderEventos(); }
-  else if (h === 'officers' && isOfficer()) { window.raid('officers'); renderOfficers(); }
+  else if (h.startsWith('officers') && isOfficer()) { const t = h.split('-')[1]; if (['cuentas', 'cores', 'notas', 'ingresos', 'registro'].includes(t)) S.ofTab = t; window.raid('officers'); renderOfficers(); }
   else if (h === 'cuenta') { window.raid('cuenta'); renderCuenta(); }
   setTimeout(() => window.YSIS && YSIS.restore(document.documentElement.dataset.raid, 25), 250);
 }
@@ -399,7 +399,9 @@ async function renderHist() {
 /* ---------- officers ---------- */
 async function renderOfficers() {
   const w = $('#ofw'); if (!isOfficer()) { w.innerHTML = ''; return; }
+  w.style.minHeight = w.offsetHeight + 'px'; setTimeout(() => { w.style.minHeight = ''; }, 1500);
   w.innerHTML = '<h1>Officers</h1><p class="mute">Solo lo ven officers y admins.</p><div class="tabs" role="tablist">' + [['cuentas', 'Cuentas'], ['cores', 'Cores'], ['notas', 'Notas'], ['ingresos', 'Ingresos'], ['registro', 'Registro']].map(([k, n]) => '<button role="tab" data-oftab="' + k + '" aria-selected="' + (S.ofTab === k) + '">' + n + '</button>').join('') + '</div><div id="ofb"><p class="mute">Cargando…</p></div>';
+  YSIS.hash('officers-' + S.ofTab);
   w.onclick = e => { const t = e.target.closest('[data-oftab]'); if (t) { S.ofTab = t.dataset.oftab; renderOfficers(); } };
   ({ cuentas: ofCuentas, cores: ofCores, notas: ofNotas, ingresos: ofIngresos, registro: ofRegistro })[S.ofTab]();
 }

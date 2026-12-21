@@ -57,4 +57,4 @@
 @media(min-width:800px){.app #dropf{grid-template-columns:1.2fr 2fr 1.2fr .7fr}}
 .app .roster li .row{gap:6px;flex-wrap:nowrap}
 /* Menú fijo arriba al scrollear (escritorio) */
-@media(min-width:760px){.top{position:sticky;top:0;z-index:60}#bosses,#bbosses,#raid-bis .card{scroll-margin-top:170px}}
+@media(min-width:760px){.top{position:sticky;top:0;z-index:60}#bosses,#bbosses,#bis-top,#raid-bis .card{scroll-margin-top:170px}}
