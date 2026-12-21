@@ -70,3 +70,13 @@
 .app.bis-ed{padding:0;min-height:0;background:transparent}
 .app.bis-ed td{vertical-align:middle}
 .app.bis-ed input.bad{border-color:#b04a3f;box-shadow:0 0 0 1px #b04a3f}
+
+/* buscador de ítems del editor de BiS */
+.app.bis-ed .cbw{position:relative;min-width:260px}
+.app.bis-ed .cbl{position:absolute;z-index:30;left:8px;right:8px;top:calc(100% - 4px);margin:0;padding:4px;list-style:none;background:#10162a;border:1px solid #c9a45a;border-radius:10px;max-height:300px;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.app.bis-ed .cbl li{display:grid;gap:2px;padding:8px 10px;border-radius:7px;cursor:pointer}
+.app.bis-ed .cbl li b{font-weight:600;color:#ece8de;font-size:14px}
+.app.bis-ed .cbl li span{font-size:12px;color:#9aa3b8}
+.app.bis-ed .cbl li:hover,.app.bis-ed .cbl li.on{background:#1f2846}
+.app.bis-ed .cbl li.on b{color:#f3e7c4}
+.app.bis-ed .cbl li.none{color:#9aa3b8;cursor:default;font-size:13px}

@@ -291,7 +291,7 @@ async function loadBis() {
   const fix = [];
   for (const pj of S.bis.pjs) {
     const mine = S.bis.rows.filter(r => r.personaje_id === pj.id); if (!mine.length || mine.every(r => r.slot)) continue;
-    if (!(isOfficer() || S.mios.some(m => m.id === pj.id))) continue;
+    if (!(isAdmin() || S.mios.some(m => m.id === pj.id))) continue;
     const st = staticPlayers().find(x => sameName(x.n, pj.nombre));
     const infos = mine.map(r => { const sti = st?.items.find(i => i.n === r.item || tokenFor(i, pj.clase)?.name === r.item); return { r, slot: sti?.slot || itemInfo(r.item, r).slot, ench: sti?.ench } });
     const pcs = assignPieces(infos);
@@ -314,7 +314,7 @@ function bisPlayers() {
   return out.sort((a, b) => a.n.localeCompare(b.n));
 }
 window.YSIBISEDIT = {
-  can: p => !!p.pjId && (isOfficer() || S.mios.some(m => m.id === p.pjId)),
+  can: p => !!p.pjId && (isAdmin() || S.mios.some(m => m.id === p.pjId)),
   open: id => openBisEditor(id)
 };
 function candidates(piece, clase) {
@@ -323,18 +323,42 @@ function candidates(piece, clase) {
   for (const p of staticPlayers()) for (const it of p.items) if (!out.has(it.n) && !it.tier && piecesFor(it.slot, clase).includes(piece) && canUse(clase, it.slot, it.typ)) out.set(it.n, { n: it.n, from: it.raid + ' · ' + it.boss, info: [it.slot, it.typ].filter(Boolean).join(' · ') });
   return [...out.values()].sort((a, b) => a.n.localeCompare(b.n));
 }
+
+function combo(input, list, items, onPick) {
+  let act = -1, shown = [];
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); act = -1; };
+  const draw = () => {
+    const q = norm(input.value.trim());
+    shown = items.filter(x => !q || norm(x.n + ' ' + x.from).includes(q)).slice(0, 60);
+    list.innerHTML = shown.length ? shown.map((x, k) => '<li role="option" data-k="' + k + '"' + (k === act ? ' class="on" aria-selected="true"' : '') + '><b>' + esc(x.n) + '</b><span>' + esc(x.from) + (x.info ? ' · ' + esc(x.info) : '') + '</span></li>').join('') : '<li class="none">Ningún ítem de este slot coincide</li>';
+    list.hidden = false; input.setAttribute('aria-expanded', 'true');
+    const on = list.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  };
+  const pick = k => { const x = shown[k]; if (!x) return; input.value = x.n; close(); onPick && onPick(); };
+  input.addEventListener('focus', () => { act = -1; draw(); });
+  input.addEventListener('input', () => { act = -1; draw(); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) draw(); act = Math.min(act + 1, shown.length - 1); draw(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); act = Math.max(act - 1, 0); draw(); }
+    else if (e.key === 'Enter') { if (!list.hidden && act >= 0) { e.preventDefault(); pick(act); } }
+    else if (e.key === 'Escape') close();
+  });
+  input.addEventListener('blur', () => setTimeout(close, 150));
+  list.addEventListener('mousedown', e => { const li = e.target.closest('li[data-k]'); if (li) { e.preventDefault(); pick(+li.dataset.k); } });
+}
 function openBisEditor(id) {
   const p = window.YSIBISAPP.players().find(x => x.id === id); if (!p || !window.YSIBISEDIT.can(p)) return;
   const cur = Object.fromEntries(p.items.filter(i => i.piece).map(i => [i.piece, i]));
   const loose = p.items.filter(i => !i.piece);
   const el = document.getElementById('bis-main');
-  el.innerHTML = '<div class="app bis-ed"><div class="row sp"><div><h3 style="margin:0">Editando la lista de <span style="color:' + p.col + '">' + esc(p.n) + '</span></h3><p class="mute small">Escribí en cada pieza: solo aparecen los ítems de ese slot que un ' + esc(p.cls) + ' puede usar.' + (isOfficer() ? ' Como officer también podés escribir uno que no esté cargado.' : '') + '</p></div><div class="row"><button class="btn pri" id="bised-save">Guardar</button><button class="btn" id="bised-cancel">Cancelar</button></div></div>'
+  el.innerHTML = '<div class="app bis-ed"><div class="row sp"><div><h3 style="margin:0">Editando la lista de <span style="color:' + p.col + '">' + esc(p.n) + '</span></h3><p class="mute small">Escribí en cada pieza: solo aparecen los ítems de ese slot que un ' + esc(p.cls) + ' puede usar.' + (isAdmin() ? ' Como admin también podés escribir uno que no esté cargado.' : '') + '</p></div><div class="row"><button class="btn pri" id="bised-save">Guardar</button><button class="btn" id="bised-cancel">Cancelar</button></div></div>'
     + (loose.length ? '<div class="msg small">Sin pieza asignada: ' + loose.map(i => esc(i.n)).join(', ') + '. Asignalos abajo o se van a borrar al guardar.</div>' : '')
     + '<div class="tw"><table><thead><tr><th>Pieza</th><th>Ítem</th><th>Sale de</th><th>Enchant</th><th></th></tr></thead><tbody>'
-    + PIECES.map(pc => { const c = candidates(pc, p.cls); const it = cur[pc]; return '<tr data-piece="' + pc + '"><td>' + PIECE_ES[pc] + '</td><td><input class="bi" list="dl-' + pc.replace(/\s/g, '') + '" value="' + esc(it?.n || '') + '" placeholder="Buscar ítem…" autocomplete="off"><datalist id="dl-' + pc.replace(/\s/g, '') + '">' + c.map(x => '<option value="' + esc(x.n) + '">' + esc(x.from + ' · ' + x.info) + '</option>').join('') + '</datalist></td><td class="small mute bf">' + esc(it ? it.raid + ' · ' + it.boss : '') + '</td><td><input class="be" value="' + esc(it?.ench || '') + '" placeholder="Opcional"></td><td><button class="btn sm" data-clear aria-label="Vaciar ' + PIECE_ES[pc] + '">×</button></td></tr>'; }).join('')
+    + PIECES.map(pc => {  const it = cur[pc]; return '<tr data-piece="' + pc + '"><td>' + PIECE_ES[pc] + '</td><td class="cbw"><input class="bi" value="' + esc(it?.n || '') + '" placeholder="Buscar ítem…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-label="Ítem para ' + PIECE_ES[pc] + '"><ul class="cbl" role="listbox" hidden></ul></td><td class="small mute bf">' + esc(it ? it.raid + ' · ' + it.boss : '') + '</td><td><input class="be" value="' + esc(it?.ench || '') + '" placeholder="Opcional"></td><td><button class="btn sm" data-clear aria-label="Vaciar ' + PIECE_ES[pc] + '">×</button></td></tr>'; }).join('')
     + '</tbody></table></div><div id="bised-msg"></div></div>';
   const from = name => { const c = findItem(name); if (c) return RAIDN[c.raid] + ' · ' + c.boss; const d = staticDet(name); return d ? d.raid + ' · ' + d.boss : (name ? 'Fuera de las listas cargadas' : ''); };
-  el.querySelectorAll('tr[data-piece]').forEach(tr => { const i = tr.querySelector('.bi'); i.oninput = () => { const v = i.value.trim(); const okv = !v || candidates(tr.dataset.piece, p.cls).some(x => x.n.toLowerCase() === v.toLowerCase()); i.classList.toggle('bad', !okv); tr.querySelector('.bf').textContent = okv ? from(v) : (findItem(v) || staticDet(v) ? 'No va en este slot o tu clase no lo usa' : (isOfficer() ? 'No está cargado (se guarda igual)' : 'No está en las listas cargadas')); }; tr.querySelector('[data-clear]').onclick = () => { i.value = ''; tr.querySelector('.be').value = ''; i.oninput(); }; });
+  el.querySelectorAll('tr[data-piece]').forEach(tr => { const i = tr.querySelector('.bi'); combo(i, tr.querySelector('.cbl'), candidates(tr.dataset.piece, p.cls), () => i.oninput()); i.oninput = () => { const v = i.value.trim(); const okv = !v || candidates(tr.dataset.piece, p.cls).some(x => x.n.toLowerCase() === v.toLowerCase()); i.classList.toggle('bad', !okv); tr.querySelector('.bf').textContent = okv ? from(v) : (findItem(v) || staticDet(v) ? 'No va en este slot o tu clase no lo usa' : (isAdmin() ? 'No está cargado (se guarda igual)' : 'No está en las listas cargadas')); }; tr.querySelector('[data-clear]').onclick = () => { i.value = ''; tr.querySelector('.be').value = ''; i.oninput(); }; });
   document.getElementById('bised-cancel').onclick = () => window.YSIBISAPP.nav();
   document.getElementById('bised-save').onclick = async () => {
     const rows = []; const seen = new Set();
@@ -343,7 +367,7 @@ function openBisEditor(id) {
       const canon = findItem(n)?.it[0] || staticDet(n)?.n || n;
       const ok = candidates(tr.dataset.piece, p.cls).some(x => x.n.toLowerCase() === canon.toLowerCase());
       const known = !!(findItem(canon) || staticDet(canon));
-      if (!ok && (known || !isOfficer())) return err(document.getElementById('bised-msg'), known ? canon + ' no va en ' + PIECE_ES[tr.dataset.piece] + ' o un ' + p.cls + ' no lo puede usar.' : canon + ' no está en las listas cargadas. Elegí uno de la lista o pedile a un officer que lo cargue.');
+      if (!ok && (known || !isAdmin())) return err(document.getElementById('bised-msg'), known ? canon + ' no va en ' + PIECE_ES[tr.dataset.piece] + ' o un ' + p.cls + ' no lo puede usar.' : canon + ' no está en las listas cargadas. Elegí uno de la lista o pedile a un officer que lo cargue.');
       if (seen.has(canon.toLowerCase())) return err(document.getElementById('bised-msg'), canon + ' está dos veces.');
       seen.add(canon.toLowerCase());
       const f = findItem(canon); const d = staticDet(canon);
