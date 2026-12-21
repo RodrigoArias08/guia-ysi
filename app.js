@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { LOOT, TOKG } from './loot-data.js?v=6';
+import { LOOT, TOKG } from './loot-data.js?v=7';
 
 const sb = createClient('https://oltpuwzjijosqapzxxnq.supabase.co', 'sb_publishable_EBAZJe6Xtm7xPjGNIZE_Yg_DiWDMhZA');
 const $ = s => document.querySelector(s);
@@ -291,7 +291,7 @@ async function renderEvento(id) {
     + (by('tentativo').length ? '<h3>Tentativos</h3><div class="roster"><ul>' + by('tentativo').map(li).join('') + '</ul></div>' : '')
     + (by('no').length ? '<h3 style="margin-top:14px">No van</h3><div class="roster"><ul>' + by('no').map(li).join('') + '</ul></div>' : '')
     + '<h2>Loot</h2>' + (isOfficer() ? '<div class="pnl"><form id="dropf" class="frm">'
-      + (cat ? '<label>Boss<select name="boss">' + cat.map(c => '<option' + (c[0] === S.lastBoss ? ' selected' : '') + '>' + esc(c[0]) + '</option>').join('') + '</select></label>'
+      + (cat ? '<label>Boss<select name="boss">' + R.b.map(b => '<option' + (b === S.lastBoss ? ' selected' : '') + '>' + esc(b) + '</option>').join('') + (R.b.includes('Trash') ? '' : '<option>Trash</option>') + '</select></label>'
         : '<label>Boss<input name="boss" list="bosslist" required value="' + esc(S.lastBoss || R.b[0] || '') + '"><datalist id="bosslist">' + R.b.map(b => '<option value="' + esc(b) + '">').join('') + '</datalist></label>')
       + '<label>Item' + (cat ? '<select name="itemsel"></select>' : '') + '<input name="item" maxlength="80" placeholder="Nombre del item"' + (cat ? ' hidden' : ' required') + '></label>'
       + '<label>Se lo llevó<select name="pj"></select><input name="invn" maxlength="24" placeholder="Nombre del invitado" hidden></label>'
@@ -313,7 +313,7 @@ async function renderEvento(id) {
     $('#evdel').onclick = async () => { if (!confirm('¿Borrar el evento con sus inscripciones y su loot?')) return; await sb.from('eventos').delete().eq('id', id); S.evId = null; renderEventos(); };
     const f = $('#dropf');
     const anot = by('anotado');
-    const curItem = () => cat ? (f.itemsel.value === '__otro' ? f.item.value : f.itemsel.value) : f.item.value;
+    const curItem = () => cat && !f.itemsel.hidden && f.itemsel.value !== '__otro' ? f.itemsel.value : f.item.value;
     const fillPj = () => {
       const item = curItem();
       const bs = [...bisOf(BIS, item)].map(pid => pjById[pid]).filter(Boolean).sort((a, b) => pp('p:' + a.id) - pp('p:' + b.id));
@@ -330,7 +330,9 @@ async function renderEvento(id) {
     };
     f.pj.onchange = () => { const o = f.pj.value === '__inv'; f.invn.hidden = !o; f.invn.required = o; if (o) f.invn.focus(); };
     const fillItems = () => {
-      const c = cat.find(x => x[0] === f.boss.value) || cat[0];
+      const c = cat.find(x => sameBoss(x[0], f.boss.value) && (x[0] === f.boss.value || x[0] !== 'Trash'));
+      if (!c) { f.itemsel.hidden = true; f.itemsel.innerHTML = ''; f.item.hidden = false; f.item.required = true; f.item.value = ''; fillPj(); return; }
+      f.itemsel.hidden = false;
       f.itemsel.innerHTML = c[1].map(i => '<option value="' + esc(i[0]) + '">' + (bisOf(BIS, i[0]).size ? '★ ' : '') + esc(itemLabel(i)) + '</option>').join('') + '<option value="__otro">Otro…</option>';
       f.item.hidden = true; f.item.required = false; fillPj();
     };
@@ -341,7 +343,7 @@ async function renderEvento(id) {
     } else { f.item.oninput = fillPj; fillPj(); }
     f.onsubmit = async e => {
       e.preventDefault(); S.lastBoss = f.boss.value.trim();
-      const item = curItem().trim(); if (!item) return;
+      const item = (curItem() || '').trim(); if (!item) return;
       const v = f.pj.value; let personaje_id = null, invitado = null;
       if (v.startsWith('p:')) personaje_id = v.slice(2);
       else if (v.startsWith('i:')) invitado = v.slice(2);

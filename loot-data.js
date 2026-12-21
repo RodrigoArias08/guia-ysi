@@ -1,5 +1,18 @@
 // Catálogo de drops por raid y boss. [nombre, slot, tipo]. tok = token de tier.
 export const LOOT = {
+  hyjal: [
+    ['Bandalar', [
+      ['Dreampiercer', 'Two-Hand', 'Polearm'], ["Bandalar's Grasp", 'One-Hand', 'Fist Weapon'],
+      ["Eskhandar's Left Claw", 'Off Hand', 'Fist Weapon'], ['Moonwake Bands', 'Wrist', 'Cloth'],
+      ['Moonwoven Leggings', 'Legs', 'Cloth'], ['Mantle of the Greatstag', 'Shoulder', 'Leather'],
+      ['Vest of the Lightless Sky', 'Chest', 'Leather'], ["Wildkeeper's Cord", 'Waist', 'Leather'],
+      ['Grovewalker Treads', 'Feet', 'Leather'], ["Dreamcaller's Visage", 'Head', 'Mail'],
+      ['Stormroot Bindings', 'Wrist', 'Mail'], ['Longwatch Handguards', 'Hands', 'Mail'],
+      ['Starbreaker Gauntlets', 'Hands', 'Mail'], ['Ironoak Breastplate', 'Chest', 'Plate'],
+      ['Belt of Fallen Kingdoms', 'Waist', 'Plate'], ['Rootbreaker Boots', 'Feet', 'Plate'],
+      ['Drape of the Black Thorn', 'Back', 'Cloth'], ['Votive Ring', 'Finger', ''],
+      ['Seed of Eternity', 'Trinket', '']]]
+  ],
   barrow: [
     ['Chillhowl', [
       ['Deepscar Knucklebreaker', 'One-Hand', 'Mace'], ['Crystalstring Hornbow', 'Ranged', 'Bow'],
