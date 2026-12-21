@@ -126,7 +126,20 @@ body.locked>*:not(.gate):not(svg):not(script):not(style){display:none!important}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<link rel="stylesheet" href="app.css?v=11">
+<link rel="stylesheet" href="app.css?v=12">
+<script>
+/* Recordar sección, boss y scroll (F5 y cambio de menú) */
+window.YSIS={
+ k:'ysi-scroll',busy:false,
+ all(){try{return JSON.parse(sessionStorage.getItem(this.k)||'{}')}catch(e){return{}}},
+ save(v){if(!v||this.busy)return;const a=this.all();a[v]=Math.round(scrollY);try{sessionStorage.setItem(this.k,JSON.stringify(a))}catch(e){}},
+ get(v){return this.all()[v]||0},
+ hash(h){try{history.replaceState(null,'',h?location.pathname+location.search+'#'+h:location.pathname+location.search)}catch(e){}},
+ restore(v,tries){const y=this.get(v);if(!y)return;let n=tries||12;const go=()=>{scrollTo(0,y);if(Math.abs(scrollY-y)>4&&--n>0)setTimeout(go,120)};requestAnimationFrame(go)}
+};
+addEventListener('scroll',()=>{clearTimeout(YSIS.t);YSIS.t=setTimeout(()=>{if(!document.body.classList.contains('locked'))YSIS.save(document.documentElement.dataset.raid)},120)},{passive:true});
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+</script>
 </head>
 <body class="locked">
 <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gtitle">
@@ -895,10 +908,11 @@ function show(bid,scroll){
  wm('#bp');colorize($('#bp'));texture($('#bp'));
  
  if(scroll)$('#bosses').scrollIntoView({behavior:'smooth'});
+ if(document.documentElement.dataset.raid==='hyjal')YSIS.hash(b.id);
 }
-function raid(id){document.documentElement.dataset.raid=id;for(const v of document.querySelectorAll('.raidv'))v.hidden=v.id!=='raid-'+id;for(const b of document.querySelectorAll('button[data-raid]'))b.setAttribute('aria-pressed',b.dataset.raid===id||(b.dataset.grp||'').split(' ').includes(id));}
+function raid(id){const prev=document.documentElement.dataset.raid;if(prev&&prev!==id)YSIS.save(prev);YSIS.busy=true;document.documentElement.dataset.raid=id;for(const v of document.querySelectorAll('.raidv'))v.hidden=v.id!=='raid-'+id;for(const b of document.querySelectorAll('button[data-raid]'))b.setAttribute('aria-pressed',b.dataset.raid===id||(b.dataset.grp||'').split(' ').includes(id));if(prev&&!/^(eventos|officers|cuenta)$/.test(id))YSIS.hash(id==='home'?'':id==='hyjal'?cb:id==='barrow'&&YSIS.bb?'barrow-'+YSIS.bb:id);if(prev!==id)scrollTo(0,0);YSIS.busy=false;if(prev&&prev!==id)YSIS.restore(id);}
 document.addEventListener('click',e=>{
- const r=e.target.closest('button[data-raid]');if(r){raid(r.dataset.raid);document.querySelector('.top').scrollIntoView();return}
+ const r=e.target.closest('button[data-raid]');if(r){raid(r.dataset.raid);return}
  const q=e.target.closest('[data-ccl],[data-csp],[data-crd]');if(q){if(q.dataset.ccl){ccl=q.dataset.ccl;csp=0}if(q.dataset.csp)csp=+q.dataset.csp;cons();return}
  const u=e.target.closest('[data-util]');if(u){util(u.dataset.util);return}
  const t=e.target.closest('[data-boss],[data-wing],[data-go]');if(!t)return;
@@ -930,7 +944,7 @@ function bshow(bid,scroll){
  $('#bwt').innerHTML=BW.map(w=>'<button role="tab" aria-selected="'+(w.id===b.w)+'" data-bwing="'+w.id+'">'+w.n+'</button>').join('');
  $('#bbt').innerHTML=BB.filter(x=>x.w===b.w).map(x=>'<button role="tab" aria-selected="'+(x.id===b.id)+'" data-bboss="'+x.id+'">'+x.n.split(' (')[0]+'</button>').join('');
  $('#bbp').innerHTML=wgl(b.id)+card(b);wm('#bbp');colorize($('#bbp'));texture($('#bbp'));
- if(scroll)$('#bbosses').scrollIntoView({behavior:'smooth'});}
+ if(scroll)$('#bbosses').scrollIntoView({behavior:'smooth'});YSIS.bb=b.id;if(document.documentElement.dataset.raid==='barrow')YSIS.hash('barrow-'+b.id);}
 bshow('chillhowl');
 window.YSIB={hyjal:B.map(x=>x.n.split(' (')[0].split(',')[0]),barrow:BB.map(x=>x.n.split(' (')[0].split(',')[0])};
 document.addEventListener('click',e=>{const u=e.target.closest('[data-butil]');if(u){butil(u.dataset.butil);return}
@@ -939,7 +953,7 @@ document.addEventListener('click',e=>{const u=e.target.closest('[data-butil]');i
 document.addEventListener('keydown',e=>{const t=e.target.closest('#broute .n');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 cons();
 $('#ony-bp').innerHTML=wgl("onyxia")+card(O);wm('#ony-bp');colorize($('#ony-bp'));texture($('#ony-bp'));colorize($('#comp'));colorize(document.querySelector('#raid-onyxia table'));
-const h=location.hash.slice(1);show(B.some(x=>x.id===h)?h:'bandalar',false);if(h==='barrow'||h==='onyxia'||h==='cons'||h==='loot'||h==='bis'||h==='raids'){raid(h);}else if(B.some(x=>x.id===h))raid('hyjal');else raid('home');
+const h=location.hash.slice(1);show(B.some(x=>x.id===h)?h:'bandalar',false);if(h.startsWith('barrow-')&&BB.some(x=>x.id===h.slice(7))){bshow(h.slice(7),false);raid('barrow');}else if(h==='barrow'||h==='onyxia'||h==='cons'||h==='loot'||h==='bis'||h==='raids'){raid(h);}else if(B.some(x=>x.id===h))raid('hyjal');else raid('home');
 }
 </script>
 <script>(()=>{
@@ -1018,6 +1032,6 @@ document.addEventListener('click',e=>{if(!e.target.closest('#raid-bis'))return;
 
 nav();
 })();</script>
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>

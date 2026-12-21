@@ -60,11 +60,11 @@ function mountViews() {
   anchor.insertAdjacentHTML('beforebegin', '<div id="raid-eventos" class="raidv app" hidden><div class="aw" id="evw"></div></div><div id="raid-cuenta" class="raidv app" hidden><div class="aw" id="cuw"></div></div><div id="raid-officers" class="raidv app" hidden><div class="aw" id="ofw"></div></div>');
   const me = $('#me'); me.title = 'Mi cuenta';
   me.replaceWith(me.cloneNode(true));
-  $('#me').addEventListener('click', () => { window.raid('cuenta'); renderCuenta(); });
+  $('#me').addEventListener('click', () => { window.raid('cuenta'); YSIS.hash('cuenta'); renderCuenta(); });
   document.addEventListener('click', e => {
     const b = e.target.closest('button[data-raid]'); if (!b) return;
-    if (b.dataset.raid === 'eventos') { S.evId = null; renderEventos(); }
-    if (b.dataset.raid === 'officers') renderOfficers();
+    if (b.dataset.raid === 'eventos') { S.evId = null; YSIS.hash('eventos'); renderEventos(); }
+    if (b.dataset.raid === 'officers') { YSIS.hash('officers'); renderOfficers(); }
     if (b.dataset.raid === 'cuenta') renderCuenta();
   });
 }
@@ -124,8 +124,11 @@ function enter() {
   document.body.classList.remove('locked'); refreshNav();
   try { if (!sessionStorage.getItem('ysi-ing')) { sb.from('ingresos').insert({ usuario: S.user.id }).then(() => {}); sessionStorage.setItem('ysi-ing', '1'); } } catch (e) {}
   const h = location.hash.slice(1);
-  if (h === 'eventos') { window.raid('eventos'); renderEventos(); }
+  if (h.startsWith('evento-')) { S.evId = h.slice(7); window.raid('eventos'); renderEventos(); }
+  else if (h === 'eventos') { window.raid('eventos'); renderEventos(); }
   else if (h === 'officers' && isOfficer()) { window.raid('officers'); renderOfficers(); }
+  else if (h === 'cuenta') { window.raid('cuenta'); renderCuenta(); }
+  setTimeout(() => window.YSIS && YSIS.restore(document.documentElement.dataset.raid, 25), 250);
 }
 async function boot() {
   $('#gstep').innerHTML = '<p>Cargando…</p>';
@@ -248,7 +251,7 @@ function wireEvForm(ev) {
 }
 
 async function renderEvento(id) {
-  const w = $('#evw'); w.innerHTML = '<p class="mute">Cargando…</p>';
+  const w = $('#evw'); YSIS.hash('evento-' + id); if (!w.children.length) w.innerHTML = '<p class="mute">Cargando…</p>';
   const [{ data: ev, error }, { data: ins }, { data: drops }, { data: pjs }, { data: invs }, { data: bisRows }] = await Promise.all([
     sb.from('eventos').select('*').eq('id', id).single(),
     sb.from('inscripciones').select('*, personajes(*)').eq('evento_id', id),
@@ -301,7 +304,7 @@ async function renderEvento(id) {
       + '<div class="row full"><button class="btn pri">Agregar drop</button>' + (cat ? '<span class="mute small">★ = alguien de la guild lo tiene en su BiS · (+N) = su +1 en esta raid</span>' : '') + '</div></form><div id="dropmsg"></div></div>' : '')
     + (drops.length ? order.filter(b => drops.some(d => d.boss === b)).map(b => '<div class="pnl"><h3>' + esc(b) + '</h3>' + drops.filter(d => d.boss === b).map(d => '<div class="drop"><span>' + (d.personaje_id && bisOf(BIS, d.item).has(d.personaje_id) ? '<span class="star" title="Lo tenía en su BiS">★</span> ' : '') + esc(d.item) + '</span><span>' + who(d) + '</span><span class="tag">' + esc(d.tipo) + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-dropdel="' + d.id + '" aria-label="Borrar drop">×</button>' : '<span></span>') + '</div>').join('') + '</div>').join('') : '<div class="empty">Todavía no se cargó loot para este evento.</div>');
 
-  $('#evback').onclick = () => { S.evId = null; renderEventos(); };
+  $('#evback').onclick = () => { S.evId = null; YSIS.hash('eventos'); renderEventos(); window.scrollTo(0, 0); };
   const invf = $('#invf');
   if (invf) invf.onsubmit = async e => {
     e.preventDefault(); const n = invf.nombre.value.replace(/\s+/g, ' ').trim().slice(0, 24); if (n.length < 2) return;
