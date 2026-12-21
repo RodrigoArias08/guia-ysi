@@ -485,7 +485,7 @@ async function renderEvento(id) {
     + '<h2>Loot</h2>' + (isOfficer() ? '<div class="pnl"><form id="dropf" class="frm">'
       + (cat ? '<label>Boss<select name="boss">' + R.b.map(b => '<option' + (b === S.lastBoss ? ' selected' : '') + '>' + esc(b) + '</option>').join('') + (R.b.includes('Trash') ? '' : '<option>Trash</option>') + '</select></label>'
         : '<label>Boss<input name="boss" list="bosslist" required value="' + esc(S.lastBoss || R.b[0] || '') + '"><datalist id="bosslist">' + R.b.map(b => '<option value="' + esc(b) + '">').join('') + '</datalist></label>')
-      + '<label>Item' + (cat ? '<select name="itemsel"></select>' : '') + '<input name="item" maxlength="80" placeholder="Nombre del item"' + (cat ? ' hidden' : ' required') + '></label>'
+      + '<label>Item' + (cat ? '<input type="hidden" name="itemsel"><div class="ipk"><button type="button" class="ipk-btn" aria-haspopup="listbox" aria-expanded="false"></button><div class="ipk-pop" hidden><input class="ipk-q" placeholder="Buscar ítem…" autocomplete="off" spellcheck="false" aria-label="Buscar ítem"><div class="ipk-list" role="listbox"></div></div></div>' : '') + '<input name="item" maxlength="80" placeholder="Nombre del item"' + (cat ? ' hidden' : ' required') + '></label>'
       + '<label>Se lo llevó<select name="pj"></select><input name="invn" maxlength="24" placeholder="Nombre del invitado" hidden></label>'
       + '<label>Tipo<select name="tipo"><option>MS</option><option>OS</option><option value="libre">Libre</option><option>DE</option><option value="banco">Banco</option></select></label>'
       + '<div id="bisbox" class="full small"></div>'
@@ -505,7 +505,8 @@ async function renderEvento(id) {
     $('#evdel').onclick = async () => { if (!confirm('¿Borrar el evento con sus inscripciones y su loot?')) return; await sb.from('eventos').delete().eq('id', id); S.evId = null; renderEventos(); };
     const f = $('#dropf');
     const anot = by('anotado');
-    const curItem = () => cat && !f.itemsel.hidden && f.itemsel.value !== '__otro' ? f.itemsel.value : f.item.value;
+    let noCat = !cat;
+    const curItem = () => !noCat && f.itemsel.value && f.itemsel.value !== '__otro' ? f.itemsel.value : f.item.value;
     const fillPj = () => {
       const item = curItem();
       const bs = [...bisOf(BIS, item)].map(pid => pjById[pid]).filter(Boolean).sort((a, b) => pp('p:' + a.id) - pp('p:' + b.id));
@@ -521,16 +522,43 @@ async function renderEvento(id) {
       $('#bisbox').innerHTML = item ? (bs.length ? '<span class="star">★</span> En BiS de: ' + bs.map(p => pjh(p) + ' <span class="mute">+' + pp('p:' + p.id) + '</span>').join(' · ') + (bs.some(p => anot.some(i => i.personaje_id === p.id)) ? '' : ' <span class="mute">(ninguno anotado en este evento)</span>') : '<span class="mute">Nadie lo tiene en su BiS.</span>') : '';
     };
     f.pj.onchange = () => { const o = f.pj.value === '__inv'; f.invn.hidden = !o; f.invn.required = o; if (o) f.invn.focus(); };
+    const ipk = f.querySelector('.ipk'), ibtn = f.querySelector('.ipk-btn'), ipop = f.querySelector('.ipk-pop'), iq = f.querySelector('.ipk-q'), ilist = f.querySelector('.ipk-list');
+    let curItems = [];
+    const whoHas = n => [...bisOf(BIS, n)].map(pid => pjById[pid]).filter(Boolean).sort((a, b) => pp('p:' + a.id) - pp('p:' + b.id));
+    const clsU = p => '<span class="cl" style="color:' + (CC[p.clase] || '#fff') + '">' + esc(p.nombre) + '</span>';
+    const label = () => {
+      const v = f.itemsel.value;
+      if (v === '__otro') { ibtn.innerHTML = '<span class="ipk-n">Otro (escribir)…</span><span class="ipk-car">▾</span>'; return; }
+      const i = curItems.find(x => x[0] === v); if (!i) { ibtn.innerHTML = '<span class="ipk-n mute">Elegí un ítem</span><span class="ipk-car">▾</span>'; return; }
+      const w = whoHas(i[0]);
+      ibtn.innerHTML = '<span class="ipk-n">' + esc(i[0]) + '</span>' + (w.length ? '<span class="ipk-bis">★ BiS</span>' : '') + '<span class="ipk-car">▾</span>';
+    };
+    const row = (i, k) => { const w = whoHas(i[0]); return '<button type="button" role="option" class="ipk-o' + (w.length ? ' bis' : '') + (f.itemsel.value === i[0] ? ' on' : '') + '" data-v="' + esc(i[0]) + '"><span class="ipk-l"><b>' + esc(i[0]) + '</b><small>' + esc([i[1], i[2]].filter(Boolean).join(' · ')) + '</small></span>' + (w.length ? '<span class="ipk-who"><span class="ipk-bis">★ BiS</span> ' + w.map(p => clsU(p) + ' <span class="mute">+' + pp('p:' + p.id) + '</span>').join(', ') + '</span>' : '') + '</button>'; };
+    const drawList = () => {
+      const q = iq.value.trim().toLowerCase();
+      const its = curItems.filter(i => !q || (i[0] + ' ' + i[1] + ' ' + i[2]).toLowerCase().includes(q));
+      const yes = its.filter(i => bisOf(BIS, i[0]).size), no = its.filter(i => !bisOf(BIS, i[0]).size);
+      ilist.innerHTML = (yes.length ? '<div class="ipk-g">En la lista de BiS de alguien</div>' + yes.map(row).join('') : '') + (no.length ? '<div class="ipk-g">' + (yes.length ? 'Resto del loot' : 'Loot') + '</div>' + no.map(row).join('') : '') + '<button type="button" role="option" class="ipk-o" data-v="__otro"><span class="ipk-l"><b>Otro…</b><small>Escribir un ítem que no está en la lista</small></span></button>';
+    };
+    const openI = o => { ipop.hidden = !o; ibtn.setAttribute('aria-expanded', String(o)); if (o) { iq.value = ''; drawList(); iq.focus(); } };
+    const pickI = v => { f.itemsel.value = v; const o = v === '__otro'; f.item.hidden = !o; f.item.required = o; label(); openI(false); if (o) f.item.focus(); fillPj(); };
+    if (ipk) {
+      ibtn.onclick = () => openI(ipop.hidden);
+      iq.oninput = drawList;
+      iq.onkeydown = e => { if (e.key === 'Escape') { openI(false); ibtn.focus(); } if (e.key === 'ArrowDown') { e.preventDefault(); ilist.querySelector('.ipk-o')?.focus(); } if (e.key === 'Enter') { e.preventDefault(); const b = ilist.querySelector('.ipk-o'); if (b) pickI(b.dataset.v); } };
+      ilist.onkeydown = e => { const os = [...ilist.querySelectorAll('.ipk-o')]; const k = os.indexOf(document.activeElement); if (e.key === 'ArrowDown') { e.preventDefault(); (os[k + 1] || os[0]).focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); k <= 0 ? iq.focus() : os[k - 1].focus(); } else if (e.key === 'Escape') { openI(false); ibtn.focus(); } };
+      ilist.onclick = e => { const b = e.target.closest('.ipk-o'); if (b) pickI(b.dataset.v); };
+      document.addEventListener('mousedown', e => { if (!ipop.hidden && !e.target.closest('.ipk')) openI(false); });
+    }
     const fillItems = () => {
       const c = cat.find(x => sameBoss(x[0], f.boss.value) && (x[0] === f.boss.value || x[0] !== 'Trash'));
-      if (!c) { f.itemsel.hidden = true; f.itemsel.innerHTML = ''; f.item.hidden = false; f.item.required = true; f.item.value = ''; fillPj(); return; }
-      f.itemsel.hidden = false;
-      f.itemsel.innerHTML = c[1].map(i => '<option value="' + esc(i[0]) + '">' + (bisOf(BIS, i[0]).size ? '★ ' : '') + esc(itemLabel(i)) + '</option>').join('') + '<option value="__otro">Otro…</option>';
-      f.item.hidden = true; f.item.required = false; fillPj();
+      if (!c) { noCat = true; ipk.hidden = true; f.itemsel.value = ''; f.item.hidden = false; f.item.required = true; f.item.value = ''; fillPj(); return; }
+      noCat = false; ipk.hidden = false; curItems = c[1];
+      const first = c[1].find(i => bisOf(BIS, i[0]).size) || c[1][0];
+      f.itemsel.value = first ? first[0] : ''; f.item.hidden = true; f.item.required = false; label(); fillPj();
     };
     if (cat) {
       f.boss.onchange = fillItems;
-      f.itemsel.onchange = () => { const o = f.itemsel.value === '__otro'; f.item.hidden = !o; f.item.required = o; if (o) f.item.focus(); fillPj(); };
       f.item.oninput = fillPj; fillItems();
     } else { f.item.oninput = fillPj; fillPj(); }
     f.onsubmit = async e => {

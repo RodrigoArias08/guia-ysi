@@ -99,3 +99,26 @@
 #bis-top .pk-ico>*{width:30px;height:30px}
 #bis-top .pk-btn .rico{margin-right:0}
 #bis-top .cl{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:700}
+
+/* selector de ítem del loot del evento */
+.app .ipk{position:relative}
+.app .ipk-btn{display:flex;align-items:center;gap:8px;width:100%;font:inherit;font-size:14px;color:#ece8de;background:#0b0f1c;border:1px solid #2f3758;border-radius:8px;padding:8px 10px;min-height:38px;cursor:pointer;text-align:left}
+.app .ipk-btn:hover,.app .ipk-btn[aria-expanded=true]{border-color:#c9a45a}
+.app .ipk-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app .ipk-car{color:#c9a45a;font-size:13px}
+.app .ipk-bis{display:inline-block;flex:none;font-size:11px;font-weight:800;letter-spacing:.03em;color:#1a1300;background:#f2c94c;border-radius:999px;padding:2px 8px}
+.app .ipk-pop{position:absolute;z-index:40;top:calc(100% + 6px);left:0;width:min(560px,92vw);background:#0e1426;border:1px solid #c9a45a;border-radius:12px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.55)}
+.app .ipk-q{margin-bottom:6px}
+.app .ipk-list{max-height:min(60vh,460px);overflow:auto;display:grid;gap:2px}
+.app .ipk-g{font-size:12px;font-weight:700;color:#9aa3b8;text-transform:uppercase;letter-spacing:.05em;margin:8px 6px 4px}
+.app .ipk-o{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;font:inherit;color:#ece8de;background:none;border:0;border-left:3px solid transparent;border-radius:8px;padding:8px 10px;cursor:pointer;text-align:left}
+.app .ipk-o:hover,.app .ipk-o:focus-visible{background:#1c2442;outline:none}
+.app .ipk-o.on{box-shadow:inset 0 0 0 1px #c9a45a}
+.app .ipk-o.bis{background:rgba(242,201,76,.10);border-left-color:#f2c94c}
+.app .ipk-o.bis:hover,.app .ipk-o.bis:focus-visible{background:rgba(242,201,76,.18)}
+.app .ipk-l{display:grid;gap:2px;min-width:0}
+.app .ipk-l b{font-weight:600;font-size:14px}
+.app .ipk-l small{font-size:12px;color:#9aa3b8}
+.app .ipk-who{font-size:13px;text-align:right}
+.app .cl{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:700}
+.app #bisbox:not(:empty){padding:8px 12px;border-radius:8px;background:rgba(242,201,76,.08);border:1px solid rgba(242,201,76,.35)}.app #bisbox .pj{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
