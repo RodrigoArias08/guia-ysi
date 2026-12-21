@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { LOOT, TOKG } from './loot-data.js?v=8';
+import { LOOT, TOKG } from './loot-data.js?v=9';
 
 const sb = createClient('https://oltpuwzjijosqapzxxnq.supabase.co', 'sb_publishable_EBAZJe6Xtm7xPjGNIZE_Yg_DiWDMhZA');
 const $ = s => document.querySelector(s);
