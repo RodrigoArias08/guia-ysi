@@ -4,7 +4,15 @@ export const LOOT = {
     ['Vendedor: Pix Xizzix (Stranglethorn Vale)', [
       ['Adaptive Combat Assistant', 'Trinket', ''], ['Serenity Field', 'Trinket', '']]],
     ['Quest: Head of Onyxia', [
-      ['Onyxia Tooth Pendant', 'Neck', '']]]
+      ['Onyxia Tooth Pendant', 'Neck', '']]],
+    ['Stratholme: Ramstein the Gorger', [
+      ['Animated Chain Necklace', 'Neck', '']]],
+    ['Reputación: The Watchers (Exalted)', [
+      ["Warden's Signet of Resolve", 'Finger', ''], ["Warden's Signet of Vigilance", 'Finger', '']]],
+    ['Darkmoon Faire', [
+      ['Darkmoon Card: Blue Dragon', 'Trinket', '']]],
+    ['Enchanting', [
+      ['Idol of Swiftness', 'Relic', 'Idol']]]
   ],
   onyxia: [
     ['Onyxia', [
