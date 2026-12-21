@@ -1,5 +1,21 @@
 // Catálogo de drops por raid y boss. [nombre, slot, tipo]. tok = token de tier.
 export const LOOT = {
+  onyxia: [
+    ['Onyxia', [
+      ['Key to the Kingdom', 'Two-Hand', 'Staff'], ["Matron's Call", 'Main Hand', 'Mace'],
+      ['Deceit', 'Main Hand', 'Dagger'], ['Deathbringer', 'One-Hand', 'Axe'],
+      ["Vis'kag the Bloodletter", 'One-Hand', 'Sword'], ['Ancient Cornerstone Grimoire', 'Held In Off-hand', ''],
+      ["Dragonslayer's Javelin", 'Thrown', 'Thrown'], ['Black Court Bindings', 'Wrist', 'Cloth'],
+      ['Sash of the Broodmother', 'Waist', 'Cloth'], ['Grips of Influence', 'Hands', 'Leather'],
+      ["Prestor's Stride", 'Legs', 'Mail'], ['Bracers of Royal Authority', 'Wrist', 'Plate'],
+      ['Sapphiron Drape', 'Back', 'Cloth'], ["Regent's Veil", 'Back', 'Cloth'],
+      ["Eskhandar's Collar", 'Neck', ''], ['Ring of Binding', 'Finger', ''],
+      ['Shard of the Scale', 'Trinket', ''],
+      ['Corrupted Helm of the Harbinger', 'Head', 'Token: Warrior, Shaman, Warlock', 1],
+      ['Corrupted Helm of the Sentinel', 'Head', 'Token: Paladin, Rogue, Priest', 1],
+      ['Corrupted Helm of the Warden', 'Head', 'Token: Hunter, Mage, Druid', 1],
+      ['Head of Onyxia', '', 'Quest']]]
+  ],
   hyjal: [
     ['Bandalar', [
       ['Dreampiercer', 'Two-Hand', 'Polearm'], ["Bandalar's Grasp", 'One-Hand', 'Fist Weapon'],
