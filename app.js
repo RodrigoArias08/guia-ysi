@@ -261,7 +261,7 @@ function assignPieces(list) { // list: [{slot}] -> piece por item
 }
 const staticPlayers = () => (window.YSIBISAPP?.D.P) || [];
 const staticDet = name => { for (const p of staticPlayers()) { const it = p.items.find(i => i.n.toLowerCase() === String(name).toLowerCase()); if (it) return it; } return null; };
-const orderBoss = (raidName, boss) => ((window.YSIBISAPP?.D.ORDER || {})[raidName] || []).find(b => sameBoss(b, boss)) || boss;
+const orderBoss = (raidName, boss) => { const L = (window.YSIBISAPP?.D.ORDER || {})[raidName] || []; return L.find(b => b === boss) || L.find(b => sameBoss(b, boss)) || boss; };
 function itemInfo(name, row) {
   const d = staticDet(name); if (d) return { ...d };
   const f = findItem(name);
