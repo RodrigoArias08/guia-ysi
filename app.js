@@ -39,8 +39,9 @@ const itemLabel = i => i[0] + (i[1] || i[2] ? ' (' + [i[1], i[2]].filter(Boolean
 function bisIndex(pjs, rows) {
   const idx = {}; const add = (item, pid) => { const k = String(item).toLowerCase(); (idx[k] = idx[k] || new Set()).add(pid); };
   for (const r of rows || []) add(r.item, r.personaje_id);
-  const st = window.YSIBIS || [];
+  const st = window.YSIBIS || []; const withRows = new Set((rows || []).map(r => r.personaje_id));
   for (const p of pjs) {
+    if (withRows.has(p.id)) continue;
     const e = st.find(x => sameName(x.n, p.nombre)); if (!e) continue;
     for (const it of e.items) {
       add(it.n, p.id);
@@ -122,6 +123,7 @@ async function loadMe() {
 }
 function enter() {
   document.body.classList.remove('locked'); refreshNav();
+  if (isMiembro()) loadBis().catch(e => console.error(e));
   try { if (!sessionStorage.getItem('ysi-ing')) { sb.from('ingresos').insert({ usuario: S.user.id }).then(() => {}); sessionStorage.setItem('ysi-ing', '1'); } } catch (e) {}
   const h = location.hash.slice(1);
   if (h.startsWith('evento-')) { S.evId = h.slice(7); window.raid('eventos'); renderEventos(); }
@@ -152,7 +154,7 @@ function renderCuenta() {
     + S.mios.map(p => '<tr><td>' + pjh(p) + (p.principal ? ' <span class="tag">Main</span>' : '') + '</td><td>' + esc(p.spec) + '</td><td>' + ROL[p.rol] + '</td><td>' + esc(S.cores.find(c => c.id === p.core_id)?.nombre || '—') + '</td><td class="row">'
       + '<button class="btn sm" data-pjed="' + p.id + '">Editar</button>' + (p.principal ? '' : '<button class="btn sm" data-pjmain="' + p.id + '">Hacer main</button><button class="btn sm dan" data-pjdel="' + p.id + '">Borrar</button>') + '</td></tr>').join('')
     + '</tbody></table></div><div class="pnl" style="margin-top:14px"><h3>' + (S.editPj ? 'Editar personaje' : 'Sumar un alt') + '</h3><form id="pjf" class="frm">' + pjForm(S.mios.find(p => p.id === S.editPj)) + '<div class="row"><button class="btn pri">' + (S.editPj ? 'Guardar' : 'Agregar') + '</button>' + (S.editPj ? '<button type="button" class="btn" id="pjcancel">Cancelar</button>' : '') + '</div></form><div id="pjmsg"></div></div>'
-    + '<h2>Mi BiS</h2><div id="mibis"><p class="mute">Cargando…</p></div>'
+    + '<h2>Mi BiS</h2><p class="mute">Tu lista de BiS está en <b>Loot → Listas de BiS</b>. Ahí elegís tu personaje y tocás <b>Editar lista</b>.</p><div class="row">' + S.mios.map(p => '<button class="btn" data-gobis="' + p.id + '">Editar BiS de ' + esc(p.nombre) + '</button>').join('') + '</div>'
     + '<button class="btn" id="logout" style="margin-top:20px">Salir de la cuenta</button>';
   const f = $('#pjf'); wirePjForm(f);
   f.onsubmit = async e => {
@@ -163,8 +165,9 @@ function renderCuenta() {
   };
   if ($('#pjcancel')) $('#pjcancel').onclick = () => { S.editPj = null; renderCuenta(); };
   $('#logout').onclick = logout;
-  renderMiBis();
   w.onclick = async e => {
+    const gb = e.target.closest('[data-gobis]');
+    if (gb) { await loadBis(); const pl = window.YSIBISAPP.players().find(x => x.pjId === gb.dataset.gobis); window.raid('bis'); window.YSIBISAPP.go(pl ? pl.id : 'home'); if (pl) openBisEditor(pl.id); else window.YSIBISAPP.nav(); setTimeout(() => document.getElementById('bis-top')?.scrollIntoView(), 50); return; }
     const t = e.target.closest('[data-pjed],[data-pjmain],[data-pjdel]'); if (!t) return;
     if (t.dataset.pjed) { S.editPj = t.dataset.pjed; renderCuenta(); $('#pjf').scrollIntoView({ behavior: 'smooth' }); return; }
     if (t.dataset.pjmain) { await sb.from('personajes').update({ principal: false }).eq('dueno', S.user.id); await sb.from('personajes').update({ principal: true }).eq('id', t.dataset.pjmain); }
@@ -202,6 +205,155 @@ async function renderMiBis() {
     e.stopPropagation();
     if (t.dataset.bispj) { S.bisPj = t.dataset.bispj; return renderMiBis(); }
     await sb.from('bis').delete().eq('id', t.dataset.bisdel); renderMiBis();
+  };
+}
+
+
+
+/* qué puede equipar cada clase */
+const ARMOR_MAX = { Warrior: 4, Paladin: 4, Hunter: 3, Shaman: 3, Rogue: 2, Druid: 2, Priest: 1, Mage: 1, Warlock: 1 };
+const ARMOR_RANK = { Cloth: 1, Leather: 2, Mail: 3, Plate: 4 };
+const W = s => new Set(s.split(','));
+const WEAPONS = {
+  Warrior: W('Dagger,Fist Weapon,Axe,Mace,Sword,2H Axe,2H Mace,2H Sword,2H Polearm,2H Staff,Shield,Bow,Gun,Crossbow,Thrown'),
+  Paladin: W('Axe,Mace,Sword,2H Axe,2H Mace,2H Sword,2H Polearm,Shield,Libram'),
+  Hunter: W('Dagger,Fist Weapon,Axe,Sword,2H Axe,2H Sword,2H Polearm,2H Staff,Bow,Gun,Crossbow,Thrown'),
+  Rogue: W('Dagger,Fist Weapon,Mace,Sword,Bow,Gun,Crossbow,Thrown'),
+  Priest: W('Dagger,Mace,2H Staff,Wand'),
+  Shaman: W('Dagger,Fist Weapon,Axe,Mace,2H Axe,2H Mace,2H Staff,Shield,Totem'),
+  Mage: W('Dagger,Sword,2H Staff,Wand'),
+  Warlock: W('Dagger,Sword,2H Staff,Wand'),
+  Druid: W('Dagger,Fist Weapon,Mace,2H Mace,2H Staff,2H Polearm,Idol')
+};
+const WEAPON_TYPES = W('Dagger,Fist Weapon,Axe,Mace,Sword,Polearm,Staff,Shield,Bow,Gun,Crossbow,Thrown,Wand,Idol,Libram,Totem');
+function canUse(clase, slot, typ) {
+  typ = typ || '';
+  if (!clase) return true;
+  if (typ.startsWith('Token')) return typ.includes(clase);
+  if (slot === 'Back') return true;
+  if (ARMOR_RANK[typ]) return ARMOR_RANK[typ] <= (ARMOR_MAX[clase] || 4);
+  if (slot === 'Off Hand' && WEAPON_TYPES.has(typ) && typ !== 'Shield') return DUAL.has(clase) && (WEAPONS[clase] || new Set()).has(typ);
+  if (WEAPON_TYPES.has(typ)) return (WEAPONS[clase] || new Set()).has((slot === 'Two-Hand' ? '2H ' : '') + typ);
+  return true;
+}
+
+/* ---------- listas de BiS (base de datos) ---------- */
+const PIECES = ['Head', 'Neck', 'Shoulder', 'Back', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet', 'Finger 1', 'Finger 2', 'Trinket 1', 'Trinket 2', 'Main Hand', 'Off Hand', 'Ranged'];
+const PIECE_ES = { Head: 'Cabeza', Neck: 'Cuello', Shoulder: 'Hombros', Back: 'Capa', Chest: 'Pecho', Wrist: 'Muñecas', Hands: 'Manos', Waist: 'Cintura', Legs: 'Piernas', Feet: 'Pies', 'Finger 1': 'Anillo 1', 'Finger 2': 'Anillo 2', 'Trinket 1': 'Trinket 1', 'Trinket 2': 'Trinket 2', 'Main Hand': 'Mano principal / 2M', 'Off Hand': 'Mano secundaria', Ranged: 'Rango / Reliquia' };
+const RAIDN = { onyxia: "Onyxia's Lair", hyjal: 'Hyjal Summit', barrow: 'The Barrow Deeps' };
+const DUAL = new Set(['Warrior', 'Rogue', 'Hunter']);
+const piecesFor = (slot, clase) => {
+  if (slot === 'Finger' || slot === 'Trinket') return [slot + ' 1', slot + ' 2'];
+  if (slot === 'Two-Hand' || slot === 'Main Hand') return ['Main Hand'];
+  if (slot === 'One-Hand') return !clase || DUAL.has(clase) ? ['Main Hand', 'Off Hand'] : ['Main Hand'];
+  if (slot === 'Off Hand' || slot === 'Held In Off-hand') return ['Off Hand'];
+  if (['Ranged', 'Relic', 'Thrown', 'Wand'].includes(slot)) return ['Ranged'];
+  return slot ? [slot] : [];
+};
+function assignPieces(list) { // list: [{slot}] -> piece por item
+  const used = new Set(); const order = x => ['Two-Hand', 'Main Hand'].includes(x.slot) ? 0 : x.slot === 'One-Hand' ? 1 : 2;
+  const out = new Map();
+  for (const it of [...list].sort((a, b) => order(a) - order(b))) { const c = piecesFor(it.slot); const p = c.find(x => !used.has(x)) || c[0] || null; if (p) used.add(p); out.set(it, p); }
+  return out;
+}
+const staticPlayers = () => (window.YSIBISAPP?.D.P) || [];
+const staticDet = name => { for (const p of staticPlayers()) { const it = p.items.find(i => i.n.toLowerCase() === String(name).toLowerCase()); if (it) return it; } return null; };
+const orderBoss = (raidName, boss) => ((window.YSIBISAPP?.D.ORDER || {})[raidName] || []).find(b => sameBoss(b, boss)) || boss;
+function itemInfo(name, row) {
+  const d = staticDet(name); if (d) return { ...d };
+  const f = findItem(name);
+  if (f) return { n: f.it[0], slot: f.it[1], typ: f.it[2], raid: RAIDN[f.raid], boss: orderBoss(RAIDN[f.raid], f.boss), tier: !!f.it[3], lite: true, stats: [] };
+  return { n: name, slot: '', lite: true, stats: [], raid: 'Fuera de raid', boss: row?.boss || 'Sin dato' };
+}
+const tokenFor = (it, clase) => { if (!it.tier) return null; for (const c of allCat()) if (sameBoss(c.boss, it.boss)) for (const i of c.items) if (i[3] && i[1] === it.slot && (TOKG[i[0].split(' ').pop()] || []).includes(clase)) return { name: i[0], raid: c.raid, boss: c.boss }; return null; };
+function rowsFromStatic(st, pj) {
+  const pieces = assignPieces(st.items);
+  return st.items.map(it => {
+    const t = tokenFor(it, pj.clase); const f = t ? null : findItem(it.n);
+    return { personaje_id: pj.id, item: t ? t.name : it.n, raid: t ? t.raid : f ? f.raid : null, boss: t ? t.boss : f ? f.boss : it.boss, slot: pieces.get(it), ench: it.ench || null };
+  });
+}
+S.bis = { rows: [], pjs: [] };
+async function loadBis() {
+  if (!window.YSIBISAPP) return;
+  // importar la lista de la guía a mis personajes que todavía no tienen BiS cargado
+  for (const pj of S.mios) {
+    const st = staticPlayers().find(x => sameName(x.n, pj.nombre)); if (!st) continue;
+    const { count } = await sb.from('bis').select('id', { count: 'exact', head: true }).eq('personaje_id', pj.id);
+    if (!count) await sb.from('bis').insert(rowsFromStatic(st, pj));
+  }
+  const [{ data: pjs }, { data: rows }] = await Promise.all([
+    sb.from('personajes').select('id, dueno, nombre, clase, spec, rol').order('nombre'),
+    sb.from('bis').select('*').order('creado')
+  ]);
+  S.bis = { rows: rows || [], pjs: pjs || [] };
+  // completar la pieza en filas viejas que no la tienen
+  const fix = [];
+  for (const pj of S.bis.pjs) {
+    const mine = S.bis.rows.filter(r => r.personaje_id === pj.id); if (!mine.length || mine.every(r => r.slot)) continue;
+    if (!(isOfficer() || S.mios.some(m => m.id === pj.id))) continue;
+    const st = staticPlayers().find(x => sameName(x.n, pj.nombre));
+    const infos = mine.map(r => { const sti = st?.items.find(i => i.n === r.item || tokenFor(i, pj.clase)?.name === r.item); return { r, slot: sti?.slot || itemInfo(r.item, r).slot, ench: sti?.ench } });
+    const pcs = assignPieces(infos);
+    for (const x of infos) if (!x.r.slot) { x.r.slot = pcs.get(x); x.r.ench = x.r.ench || x.ench || null; fix.push(x.r); }
+  }
+  for (const r of fix) await sb.from('bis').update({ slot: r.slot, ench: r.ench }).eq('id', r.id);
+  window.YSIBISAPP.set(bisPlayers());
+}
+function bisPlayers() {
+  const out = []; const usedStatic = new Set();
+  for (const pj of S.bis.pjs) {
+    const rows = S.bis.rows.filter(r => r.personaje_id === pj.id); if (!rows.length) continue;
+    const st = staticPlayers().find(x => sameName(x.n, pj.nombre)); if (st) usedStatic.add(st.id);
+    out.push({
+      id: st ? st.id : 'pj-' + pj.id.slice(0, 8), pjId: pj.id, dueno: pj.dueno, n: pj.nombre, cls: pj.clase, spec: pj.spec || '', rol: pj.rol, col: CC[pj.clase] || '#fff',
+      items: rows.map(r => { const d = itemInfo(r.item, r); if (r.raid && r.raid !== 'otra') { d.raid = RAIDN[r.raid] || d.raid; d.boss = orderBoss(d.raid, r.boss || d.boss); } return { ...d, piece: r.slot || null, ench: r.ench || d.ench || null }; })
+    });
+  }
+  for (const st of staticPlayers()) if (!usedStatic.has(st.id) && !S.bis.pjs.some(pj => sameName(st.n, pj.nombre) && S.bis.rows.some(r => r.personaje_id === pj.id))) out.push({ ...st, sinCuenta: true });
+  return out.sort((a, b) => a.n.localeCompare(b.n));
+}
+window.YSIBISEDIT = {
+  can: p => !!p.pjId && (isOfficer() || S.mios.some(m => m.id === p.pjId)),
+  open: id => openBisEditor(id)
+};
+function candidates(piece, clase) {
+  const out = new Map();
+  for (const c of allCat()) for (const i of c.items) if (i[1] !== 'Fragmento' && piecesFor(i[1], clase).includes(piece) && canUse(clase, i[1], i[2])) out.set(i[0], { n: i[0], from: RAIDN[c.raid] + ' · ' + c.boss, info: [i[1], i[2]].filter(Boolean).join(' · ') });
+  for (const p of staticPlayers()) for (const it of p.items) if (!out.has(it.n) && !it.tier && piecesFor(it.slot, clase).includes(piece) && canUse(clase, it.slot, it.typ)) out.set(it.n, { n: it.n, from: it.raid + ' · ' + it.boss, info: [it.slot, it.typ].filter(Boolean).join(' · ') });
+  return [...out.values()].sort((a, b) => a.n.localeCompare(b.n));
+}
+function openBisEditor(id) {
+  const p = window.YSIBISAPP.players().find(x => x.id === id); if (!p || !window.YSIBISEDIT.can(p)) return;
+  const cur = Object.fromEntries(p.items.filter(i => i.piece).map(i => [i.piece, i]));
+  const loose = p.items.filter(i => !i.piece);
+  const el = document.getElementById('bis-main');
+  el.innerHTML = '<div class="app bis-ed"><div class="row sp"><div><h3 style="margin:0">Editando la lista de <span style="color:' + p.col + '">' + esc(p.n) + '</span></h3><p class="mute small">Escribí en cada pieza: solo aparecen los ítems de ese slot que un ' + esc(p.cls) + ' puede usar.' + (isOfficer() ? ' Como officer también podés escribir uno que no esté cargado.' : '') + '</p></div><div class="row"><button class="btn pri" id="bised-save">Guardar</button><button class="btn" id="bised-cancel">Cancelar</button></div></div>'
+    + (loose.length ? '<div class="msg small">Sin pieza asignada: ' + loose.map(i => esc(i.n)).join(', ') + '. Asignalos abajo o se van a borrar al guardar.</div>' : '')
+    + '<div class="tw"><table><thead><tr><th>Pieza</th><th>Ítem</th><th>Sale de</th><th>Enchant</th><th></th></tr></thead><tbody>'
+    + PIECES.map(pc => { const c = candidates(pc, p.cls); const it = cur[pc]; return '<tr data-piece="' + pc + '"><td>' + PIECE_ES[pc] + '</td><td><input class="bi" list="dl-' + pc.replace(/\s/g, '') + '" value="' + esc(it?.n || '') + '" placeholder="Buscar ítem…" autocomplete="off"><datalist id="dl-' + pc.replace(/\s/g, '') + '">' + c.map(x => '<option value="' + esc(x.n) + '">' + esc(x.from + ' · ' + x.info) + '</option>').join('') + '</datalist></td><td class="small mute bf">' + esc(it ? it.raid + ' · ' + it.boss : '') + '</td><td><input class="be" value="' + esc(it?.ench || '') + '" placeholder="Opcional"></td><td><button class="btn sm" data-clear aria-label="Vaciar ' + PIECE_ES[pc] + '">×</button></td></tr>'; }).join('')
+    + '</tbody></table></div><div id="bised-msg"></div></div>';
+  const from = name => { const c = findItem(name); if (c) return RAIDN[c.raid] + ' · ' + c.boss; const d = staticDet(name); return d ? d.raid + ' · ' + d.boss : (name ? 'Fuera de las listas cargadas' : ''); };
+  el.querySelectorAll('tr[data-piece]').forEach(tr => { const i = tr.querySelector('.bi'); i.oninput = () => { const v = i.value.trim(); const okv = !v || candidates(tr.dataset.piece, p.cls).some(x => x.n.toLowerCase() === v.toLowerCase()); i.classList.toggle('bad', !okv); tr.querySelector('.bf').textContent = okv ? from(v) : (findItem(v) || staticDet(v) ? 'No va en este slot o tu clase no lo usa' : (isOfficer() ? 'No está cargado (se guarda igual)' : 'No está en las listas cargadas')); }; tr.querySelector('[data-clear]').onclick = () => { i.value = ''; tr.querySelector('.be').value = ''; i.oninput(); }; });
+  document.getElementById('bised-cancel').onclick = () => window.YSIBISAPP.nav();
+  document.getElementById('bised-save').onclick = async () => {
+    const rows = []; const seen = new Set();
+    for (const tr of el.querySelectorAll('tr[data-piece]')) {
+      const n = tr.querySelector('.bi').value.trim(); if (!n) continue;
+      const canon = findItem(n)?.it[0] || staticDet(n)?.n || n;
+      const ok = candidates(tr.dataset.piece, p.cls).some(x => x.n.toLowerCase() === canon.toLowerCase());
+      const known = !!(findItem(canon) || staticDet(canon));
+      if (!ok && (known || !isOfficer())) return err(document.getElementById('bised-msg'), known ? canon + ' no va en ' + PIECE_ES[tr.dataset.piece] + ' o un ' + p.cls + ' no lo puede usar.' : canon + ' no está en las listas cargadas. Elegí uno de la lista o pedile a un officer que lo cargue.');
+      if (seen.has(canon.toLowerCase())) return err(document.getElementById('bised-msg'), canon + ' está dos veces.');
+      seen.add(canon.toLowerCase());
+      const f = findItem(canon); const d = staticDet(canon);
+      rows.push({ personaje_id: p.pjId, item: canon, raid: f ? f.raid : null, boss: f ? f.boss : d ? d.boss : null, slot: tr.dataset.piece, ench: tr.querySelector('.be').value.trim() || null });
+    }
+    const b = document.getElementById('bised-save'); b.disabled = true; b.textContent = 'Guardando…';
+    const del = await sb.from('bis').delete().eq('personaje_id', p.pjId);
+    if (del.error) { b.disabled = false; b.textContent = 'Guardar'; return err(document.getElementById('bised-msg'), del.error); }
+    if (rows.length) { const ins = await sb.from('bis').insert(rows); if (ins.error) { b.disabled = false; b.textContent = 'Guardar'; return err(document.getElementById('bised-msg'), ins.error); } }
+    await loadBis(); window.YSIBISAPP.go(p.id);
   };
 }
 

@@ -58,3 +58,15 @@
 .app .roster li .row{gap:6px;flex-wrap:nowrap}
 /* Menú fijo arriba al scrollear (escritorio) */
 @media(min-width:760px){.top{position:sticky;top:0;z-index:60}#bosses,#bbosses,#bis-top,#raid-bis .card{scroll-margin-top:170px}}
+
+/* BiS: desplegable y editor */
+#bis-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bis-sel{display:flex;align-items:center;gap:10px;font-size:14px;color:#9aa3b8}
+.bis-sel select{font:inherit;font-size:15px;background:#10162a;border:1px solid #2a3150;color:#ece8de;border-radius:8px;padding:9px 12px;min-height:42px;min-width:min(420px,80vw)}
+#bis-top .dot{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.bis-ph{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.bis-edit{font:inherit;font-size:14px;background:#c9a45a;border:1px solid #c9a45a;color:#0b0f1c;font-weight:700;border-radius:8px;padding:8px 14px;cursor:pointer}
+.bis-edit:hover{background:#d8b56a}
+.app.bis-ed{padding:0;min-height:0;background:transparent}
+.app.bis-ed td{vertical-align:middle}
+.app.bis-ed input.bad{border-color:#b04a3f;box-shadow:0 0 0 1px #b04a3f}
