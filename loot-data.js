@@ -11,7 +11,18 @@ export const LOOT = {
       ['Starbreaker Gauntlets', 'Hands', 'Mail'], ['Ironoak Breastplate', 'Chest', 'Plate'],
       ['Belt of Fallen Kingdoms', 'Waist', 'Plate'], ['Rootbreaker Boots', 'Feet', 'Plate'],
       ['Drape of the Black Thorn', 'Back', 'Cloth'], ['Votive Ring', 'Finger', ''],
-      ['Seed of Eternity', 'Trinket', '']]]
+      ['Seed of Eternity', 'Trinket', '']]],
+    ['Ancient of Decay', [
+      ["Wyr'raendor, the Rotcleaver", 'Two-Hand', 'Axe'], ['Bulwark of Lost Seasons', 'Off Hand', 'Shield'],
+      ['Shawl of the Seventh Vision', 'Head', 'Cloth'], ['Hood of Twisted Renewal', 'Head', 'Cloth'],
+      ['Robe of Withered Boughs', 'Chest', 'Cloth'], ['Mask of Festering Madness', 'Head', 'Leather'],
+      ['Sporebloom Bracers', 'Wrist', 'Leather'], ['Gloves of Unbound Thought', 'Hands', 'Leather'],
+      ['Cord of Ancient Burden', 'Waist', 'Leather'], ['Leggings of Forgotten Duty', 'Legs', 'Leather'],
+      ['Blightbark Hauberk', 'Chest', 'Mail'], ['Kaldorei Resistance Leggings', 'Legs', 'Mail'],
+      ['Thornrot Treads', 'Feet', 'Mail'], ['Dynastic Breastplate', 'Chest', 'Plate'],
+      ['Grips of Fading Life', 'Hands', 'Plate'], ['Rootbound Girdle', 'Waist', 'Plate'],
+      ['Fallen Grove Sabatons', 'Feet', 'Plate'], ["Decayer's Drape", 'Back', 'Cloth'],
+      ['Seed of Unreason', 'Neck', '']]]
   ],
   barrow: [
     ['Chillhowl', [
