@@ -462,7 +462,7 @@ async function renderEvento(id) {
   const R = RAIDS[ev.raid] || RAIDS.otra;
   const inv = invs || [];
   // +1 de esta raid: cada raid arranca con todos en +0; solo suma MS
-  const key = d => d.personaje_id ? 'p:' + d.personaje_id : d.invitado ? 'i:' + d.invitado.toLowerCase() : null;
+  const key = d => d.personaje_id ? 'p:' + d.personaje_id : d.invitado && d.invitado !== 'Invitado' ? 'i:' + d.invitado.toLowerCase() : null;
   const plus = {}; for (const d of drops) if (d.tipo === 'MS' && key(d)) plus[key(d)] = (plus[key(d)] || 0) + 1;
   const pp = k => plus[k] || 0;
   const badge = k => '<span class="tag' + (pp(k) ? ' warn' : '') + '" title="+1 de esta raid">+' + pp(k) + '</span>';
@@ -522,7 +522,7 @@ async function renderEvento(id) {
       const anotPjs = anot.map(i => pjById[i.personaje_id] || i.personajes);
       f.pj.innerHTML = '<option value="">Nadie (DE / banco)</option>' + (bs.length ? '<optgroup label="★ Lo tienen en BiS">' + bs.map(opt).join('') + '</optgroup>' : '')
         + '<optgroup label="Anotados">' + anotPjs.map(opt).join('') + '</optgroup>'
-        + '<optgroup label="Invitados">' + inv.map(g => '<option value="i:' + esc(g.nombre) + '">' + esc(g.nombre) + ' (+' + pp('i:' + g.nombre.toLowerCase()) + ')</option>').join('') + '<option value="__inv">Invitado (escribir nombre)…</option></optgroup>'
+        + '<optgroup label="Invitados">' + inv.map(g => '<option value="i:' + esc(g.nombre) + '">' + esc(g.nombre) + ' (+' + pp('i:' + g.nombre.toLowerCase()) + ')</option>').join('') + '<option value="__invanon">Invitado (sin nombre)</option><option value="__inv">Invitado (escribir nombre)…</option></optgroup>'
         + '<optgroup label="Todos">' + pjs.filter(p => !anotPjs.some(a => a.id === p.id)).map(opt).join('') + '</optgroup>';
       if (keep && [...f.pj.options].some(o => o.value === keep)) f.pj.value = keep; else if (bs.length) f.pj.value = 'p:' + bs[0].id;
       f.invn.hidden = f.pj.value !== '__inv'; f.invn.required = f.pj.value === '__inv';
@@ -574,6 +574,7 @@ async function renderEvento(id) {
       const v = f.pj.value; let personaje_id = null, invitado = null;
       if (v.startsWith('p:')) personaje_id = v.slice(2);
       else if (v.startsWith('i:')) invitado = v.slice(2);
+      else if (v === '__invanon') invitado = 'Invitado';
       else if (v === '__inv') { invitado = f.invn.value.replace(/\s+/g, ' ').trim().slice(0, 24); if (!invitado) return; }
       const { error } = await sb.from('drops').insert({ evento_id: id, boss: S.lastBoss, item, personaje_id, invitado, tipo: f.tipo.value });
       if (error) return err($('#dropmsg'), error); renderEvento(id);
