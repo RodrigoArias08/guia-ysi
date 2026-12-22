@@ -294,11 +294,13 @@ async function loadBis() {
       if (!error && np) await sb.from('bis').insert(rowsFromStatic(st, np));
     }
   }
-  const [{ data: pjs }, { data: rows }] = await Promise.all([
+  const [{ data: pjs }, { data: rows }, { data: dr }] = await Promise.all([
     sb.from('personajes').select('id, dueno, nombre, clase, spec, rol, principal').order('nombre'),
-    sb.from('bis').select('*').order('creado')
+    sb.from('bis').select('*').order('creado'),
+    sb.from('drops').select('personaje_id, item, creado, eventos(titulo, inicio)').not('personaje_id', 'is', null).order('creado')
   ]);
-  S.bis = { rows: rows || [], pjs: pjs || [] };
+  const gotMap = {}; for (const d of dr || []) gotMap[d.personaje_id + '|' + d.item.toLowerCase()] = d;
+  S.bis = { rows: rows || [], pjs: pjs || [], gotMap };
   // completar la pieza en filas viejas que no la tienen
   const fix = [];
   for (const pj of S.bis.pjs) {
@@ -319,7 +321,7 @@ function bisPlayers() {
     const st = staticPlayers().find(x => sameName(x.n, pj.nombre)); if (st) usedStatic.add(st.id);
     out.push({
       id: st ? st.id : 'pj-' + pj.id.slice(0, 8), pjId: pj.id, dueno: pj.dueno, sinCuenta: !pj.dueno, n: pj.nombre, cls: pj.clase, spec: pj.spec || '', rol: pj.rol, col: CC[pj.clase] || '#fff',
-      items: rows.map(r => { const d = itemInfo(r.item, r); if (r.raid && r.raid !== 'otra') { d.raid = RAIDN[r.raid] || d.raid; d.boss = orderBoss(d.raid, r.boss || d.boss); } return { ...d, piece: r.slot || null, ench: r.ench || d.ench || null }; })
+      items: rows.map(r => { const d = itemInfo(r.item, r); if (r.raid && r.raid !== 'otra') { d.raid = RAIDN[r.raid] || d.raid; d.boss = orderBoss(d.raid, r.boss || d.boss); } const gd = S.bis.gotMap[pj.id + '|' + r.item.toLowerCase()]; return { ...d, rid: r.id, piece: r.slot || null, ench: r.ench || d.ench || null, got: !!(gd || r.got), gotBy: gd ? 'drop' : r.got ? 'manual' : null, gotEv: gd?.eventos?.titulo || null }; })
     });
   }
   for (const st of staticPlayers()) if (!usedStatic.has(st.id) && !S.bis.pjs.some(pj => sameName(st.n, pj.nombre) && S.bis.rows.some(r => r.personaje_id === pj.id))) out.push({ ...st, sinCuenta: true });
@@ -327,7 +329,8 @@ function bisPlayers() {
 }
 window.YSIBISEDIT = {
   can: p => !!p.pjId && (isAdmin() || S.mios.some(m => m.id === p.pjId)),
-  open: id => openBisEditor(id)
+  open: id => openBisEditor(id),
+  setGot: async (rid, val) => { const { error } = await sb.from('bis').update({ got: val }).eq('id', rid); if (error) { alert(error.message); return; } const cur = window.YSIBISAPP.cur(); await loadBis(); window.YSIBISAPP.go(cur); }
 };
 function candidates(piece, clase) {
   const out = new Map();
@@ -446,10 +449,14 @@ async function renderEvento(id) {
     sb.from('drops').select('*, personajes(nombre, clase)').eq('evento_id', id).order('creado'),
     sb.from('personajes').select('id, nombre, clase, rol, core_id').order('nombre'),
     sb.from('evento_invitados').select('*').eq('evento_id', id).order('creado'),
-    sb.from('bis').select('personaje_id, item')
+    sb.from('bis').select('personaje_id, item, got')
   ]);
+  const { data: allDr } = await sb.from('drops').select('personaje_id, item').not('personaje_id', 'is', null);
   if (error) return err(w, error);
-  const BIS = bisIndex(pjs || [], bisRows || []);
+  const BISALL = bisIndex(pjs || [], bisRows || []);
+  const tengo = new Set((allDr || []).map(d => d.personaje_id + '|' + d.item.toLowerCase()));
+  const BIS = bisIndex(pjs || [], (bisRows || []).filter(r => !r.got && !tengo.has(r.personaje_id + '|' + r.item.toLowerCase())));
+  for (const r of bisRows || []) if (r.got || tengo.has(r.personaje_id + '|' + r.item.toLowerCase())) { const k = r.item.toLowerCase(); if (BIS[k]) BIS[k].delete(r.personaje_id); }
   const pjById = Object.fromEntries((pjs || []).map(p => [p.id, p]));
   const cat = catOf(ev.raid);
   const R = RAIDS[ev.raid] || RAIDS.otra;
@@ -490,7 +497,7 @@ async function renderEvento(id) {
       + '<label>Tipo<select name="tipo"><option>MS</option><option>OS</option><option value="libre">Libre</option><option>DE</option><option value="banco">Banco</option></select></label>'
       + '<div id="bisbox" class="full small"></div>'
       + '<div class="row full"><button class="btn pri">Agregar drop</button>' + (cat ? '<span class="mute small">★ = alguien de la guild lo tiene en su BiS · (+N) = su +1 en esta raid</span>' : '') + '</div></form><div id="dropmsg"></div></div>' : '')
-    + (drops.length ? order.filter(b => drops.some(d => d.boss === b)).map(b => '<div class="pnl"><h3>' + esc(b) + '</h3>' + drops.filter(d => d.boss === b).map(d => '<div class="drop"><span>' + (d.personaje_id && bisOf(BIS, d.item).has(d.personaje_id) ? '<span class="star" title="Lo tenía en su BiS">★</span> ' : '') + esc(d.item) + '</span><span>' + who(d) + '</span><span class="tag">' + esc(d.tipo) + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-dropdel="' + d.id + '" aria-label="Borrar drop">×</button>' : '<span></span>') + '</div>').join('') + '</div>').join('') : '<div class="empty">Todavía no se cargó loot para este evento.</div>');
+    + (drops.length ? order.filter(b => drops.some(d => d.boss === b)).map(b => '<div class="pnl"><h3>' + esc(b) + '</h3>' + drops.filter(d => d.boss === b).map(d => '<div class="drop"><span>' + (d.personaje_id && bisOf(BISALL, d.item).has(d.personaje_id) ? '<span class="star" title="Lo tenía en su BiS: queda marcado como conseguido">★</span> ' : '') + esc(d.item) + '</span><span>' + who(d) + '</span><span class="tag">' + esc(d.tipo) + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-dropdel="' + d.id + '" aria-label="Borrar drop">×</button>' : '<span></span>') + '</div>').join('') + '</div>').join('') : '<div class="empty">Todavía no se cargó loot para este evento.</div>');
 
   $('#evback').onclick = () => { S.evId = null; YSIS.hash('eventos'); renderEventos(); window.scrollTo(0, 0); };
   const invf = $('#invf');

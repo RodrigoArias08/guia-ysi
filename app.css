@@ -122,3 +122,16 @@
 .app .ipk-who{font-size:13px;text-align:right}
 .app .cl{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:700}
 .app #bisbox:not(:empty){padding:8px 12px;border-radius:8px;background:rgba(242,201,76,.08);border:1px solid rgba(242,201,76,.35)}.app #bisbox .pj{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+
+/* conseguidos en BiS */
+#raid-bis .got{display:inline-flex;align-items:center;gap:6px;color:#7fe0a8;font-weight:700;font-size:13px;white-space:nowrap}
+#raid-bis .got small{color:#9aa3b8;font-weight:400}
+#raid-bis .gotc{color:#7fe0a8;font-weight:700}
+#raid-bis .pend{color:#8f8a78;font-size:13px}
+#raid-bis tr.isgot td{opacity:.6}
+#raid-bis tr.isgot td .got,#raid-bis tr.isgot td .gotb{opacity:1}
+#raid-bis tr.isgot td:nth-child(2){text-decoration:line-through;text-decoration-color:rgba(127,224,168,.7)}
+#raid-bis .card.isgot{opacity:.55;border-color:#2f6b4c}
+#raid-bis .gotb{font:inherit;font-size:12px;background:none;border:1px solid #2f3758;color:#c9cfdd;border-radius:6px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+#raid-bis .gotb.on:hover{border-color:#7fe0a8;color:#7fe0a8}
+#raid-bis .gotb:not(.on):hover{border-color:#b04a3f;color:#ffb0a8}
