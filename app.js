@@ -50,7 +50,7 @@ function bisIndex(pjs, rows) {
   }
   return idx;
 }
-const sameName = (a, b) => { a = a.toLowerCase().trim(); b = b.toLowerCase().trim(); return a === b || a.split(/\s+/)[0] === b.split(/\s+/)[0]; };
+const sameName = (a, b) => { a = a.toLowerCase().trim(); b = b.toLowerCase().trim(); return a === b || a.replace(/\s+/g, '') === b.replace(/\s+/g, '') || a.split(/\s+/)[0] === b.split(/\s+/)[0]; };
 const bisOf = (idx, item) => idx[String(item || '').toLowerCase()] || new Set();
 
 /* ---------- vistas y navegación ---------- */
