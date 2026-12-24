@@ -85,6 +85,13 @@ async function sync(evId: string, del: any) {
   const channel = await cfg('channel_id');
   if (!channel) return;
   if (new Date(ev.inicio).getTime() < Date.now() - 12 * 3600e3) return; // no publicar eventos viejos
+  if ((await cfg('channel_kind')) === 'forum') {
+    // Canal foro: cada evento es un post; el mensaje inicial tiene el mismo id que el hilo
+    const fecha = new Date(ev.inicio).toLocaleDateString('es-UY', { timeZone: 'America/Montevideo', weekday: 'short', day: 'numeric', month: 'numeric' });
+    const th = await dc('POST', `/channels/${channel}/threads`, { name: `${ev.titulo} · ${fecha}`.slice(0, 100), message: msg });
+    await sb.from('eventos').update({ discord_message_id: th.id, discord_channel_id: th.id }).eq('id', ev.id);
+    return;
+  }
   const m = await dc('POST', `/channels/${channel}/messages`, msg);
   await sb.from('eventos').update({ discord_message_id: m.id, discord_channel_id: channel }).eq('id', ev.id);
 }
@@ -143,7 +150,7 @@ Deno.serve(async (req) => {
     if (b.action === 'channels') {
       const gs = await dc('GET', '/users/@me/guilds');
       const out = [];
-      for (const g of gs) { const ch = await dc('GET', `/guilds/${g.id}/channels`); out.push({ guild: g.name, channels: ch.filter((c: any) => c.type === 0 || c.type === 5).map((c: any) => ({ id: c.id, name: c.name })) }); }
+      for (const g of gs) { const ch = await dc('GET', `/guilds/${g.id}/channels`); out.push({ guild: g.name, channels: ch.filter((c: any) => c.type !== 4).map((c: any) => ({ id: c.id, name: c.name, type: c.type })) }); }
       return json(out);
     }
     if (b.action === 'post_upcoming') {
