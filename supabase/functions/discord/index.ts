@@ -74,7 +74,7 @@ async function buildMessage(ev: any) {
 async function sync(evId: string, del: any) {
   const { data: ev } = await sb.from('eventos').select('*').eq('id', evId).maybeSingle();
   if (!ev) {
-    if (del?.msg && del?.ch) await dc('DELETE', `/channels/${del.ch}/messages/${del.msg}`).catch(() => {});
+    if (del?.msg && del?.ch) await dc('DELETE', del.ch === del.msg ? `/channels/${del.ch}` : `/channels/${del.ch}/messages/${del.msg}`).catch(() => {});
     return;
   }
   const msg = await buildMessage(ev);
