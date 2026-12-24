@@ -16,7 +16,7 @@
 :root[data-raid=home]{--bg:#0b0f1c;--pan:#121829;--pan2:#18203a;--line:#252e48;--ink:#ece8de;--mute:#9aa3b8;--top:#090c17;--acc:#c9a45a;--moon:#d8c08a;--hero:linear-gradient(180deg,#121a33 0%,#0b0f1c 100%)}
 :root[data-raid=loot]{--bg:#0b0f1c;--pan:#121829;--pan2:#18203a;--line:#252e48;--ink:#ece8de;--mute:#9aa3b8;--top:#090c17;--acc:#c9a45a;--moon:#d8c08a;--hero:linear-gradient(180deg,#121a33 0%,#0b0f1c 100%)}:root[data-raid=bis]{--bg:#0b0f1c;--pan:#121829;--pan2:#18203a;--line:#252e48;--ink:#ece8de;--mute:#9aa3b8;--top:#090c17;--acc:#c9a45a;--moon:#d8c08a;--hero:linear-gradient(180deg,#121a33 0%,#0b0f1c 100%)}:root[data-raid=raids]{--bg:#0b0f1c;--pan:#121829;--pan2:#18203a;--line:#252e48;--ink:#ece8de;--mute:#9aa3b8;--top:#090c17;--acc:#c9a45a;--moon:#d8c08a;--hero:linear-gradient(180deg,#121a33 0%,#0b0f1c 100%)}
 :root[data-raid=cons]{--bg:#0b0f1c;--pan:#121829;--pan2:#18203a;--line:#252e48;--ink:#ece8de;--mute:#9aa3b8;--top:#090c17;--acc:#c9a45a;--moon:#d8c08a;--hero:linear-gradient(180deg,#121a33 0%,#0b0f1c 100%)}
-:root[data-raid=barrow]{--bg:#16100b;--pan:#241a12;--pan2:#2e2218;--line:#4a3826;--ink:#f3eadc;--mute:#c4b29a;--acc:#d9a35b;--moon:#eed6a8;--top:#0e0a06;--hero:radial-gradient(120% 90% at 80% 0%,#4a3620 0%,#241a12 40%,#16100b 70%)}
+:root[data-raid=barrow]{--bg:#0b0a18;--pan:#141327;--pan2:#1c1a36;--line:#322e58;--ink:#ece9f7;--mute:#aaa6cc;--acc:#a98bff;--moon:#f2b766;--top:#07060f;--hero:radial-gradient(120% 90% at 80% 0%,#2a2356 0%,#15132c 42%,#0b0a18 72%)}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -554,8 +554,8 @@ nav.toc a{text-decoration:none;border-bottom:1px solid var(--acc);padding:6px 0}
 <section class="band"><div class="wrap bisw"><div class="btop" id="bis-top"></div><div id="bis-main"></div></div></section>
 </div>
 <div id="raid-barrow" class="raidv" hidden>
-<style>#bclases,#bbosses{background:var(--pan)} #broute{width:100%;height:auto;display:block} #broute .n{cursor:pointer} #broute .n:hover circle,#broute .n:focus circle{stroke:var(--ink);stroke-width:3} #broute text{font-family:"Alegreya Sans",sans-serif;fill:var(--ink);stroke:#0c0507;stroke-width:3px;paint-order:stroke} .wing.lock{border-style:dashed} .wing.lock ol li{color:var(--mute)}</style>
-<header class="band hero hasbg l" style="--img:url(img/barrow.webp?v=2)">
+<style>#bclases,#bbosses{background:var(--pan)} #broute{width:100%;height:auto;display:block} .bhero.hasbg::before{left:auto!important;right:0;width:min(64%,900px)!important;opacity:1!important;background-position:center center;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 42%)!important;mask-image:linear-gradient(to right,transparent 0%,#000 42%)!important} .bhero.hasbg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 70%,var(--bg) 100%),linear-gradient(90deg,var(--bg) 0%,rgba(11,10,24,.6) 38%,transparent 60%);z-index:-1;pointer-events:none} #broute .n{cursor:pointer} #broute .n:hover circle,#broute .n:focus circle{stroke:var(--ink);stroke-width:3} #broute text{font-family:"Alegreya Sans",sans-serif;fill:var(--ink);stroke:#0c0507;stroke-width:3px;paint-order:stroke} .wing.lock{border-style:dashed} .wing.lock ol li{color:var(--mute)}</style>
+<header class="band hero hasbg r bhero" style="--img:url(img/barrow.webp?v=2)">
  <div class="wrap">
   <div>
    <p class="mute small">Guild YSI · WoW Forever · raid de 10 · nivel 60 · sin attunement</p>
