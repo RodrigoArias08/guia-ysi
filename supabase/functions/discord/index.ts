@@ -174,6 +174,93 @@ async function purge() {
   return n;
 }
 
+// ---- alta desde Discord (gente que nunca entró a la web) ----
+const OPC: [string, string, string, string, string][] = [
+  ['war_prot', 'Warrior', 'Protection', 'tank', 'Warrior Protection (tanque)'], ['war_fury', 'Warrior', 'Fury', 'dps', 'Warrior Fury'], ['war_arms', 'Warrior', 'Arms', 'dps', 'Warrior Arms'],
+  ['pal_holy', 'Paladin', 'Holy', 'healer', 'Paladin Holy (healer)'], ['pal_prot', 'Paladin', 'Protection', 'tank', 'Paladin Protection (tanque)'], ['pal_ret', 'Paladin', 'Retribution', 'dps', 'Paladin Retribution'],
+  ['hunter', 'Hunter', 'Marksmanship', 'dps', 'Hunter'], ['rogue', 'Rogue', 'Combat', 'dps', 'Rogue'],
+  ['pri_holy', 'Priest', 'Holy', 'healer', 'Priest Holy (healer)'], ['pri_disc', 'Priest', 'Discipline', 'healer', 'Priest Discipline (healer)'], ['pri_shadow', 'Priest', 'Shadow', 'dps', 'Priest Shadow'],
+  ['sha_resto', 'Shaman', 'Restoration', 'healer', 'Shaman Restoration (healer)'], ['sha_ele', 'Shaman', 'Elemental', 'dps', 'Shaman Elemental'], ['sha_enh', 'Shaman', 'Enhancement', 'dps', 'Shaman Enhancement'],
+  ['mage', 'Mage', 'Frost', 'dps', 'Mage'], ['warlock', 'Warlock', 'Destruction', 'dps', 'Warlock'],
+  ['dru_resto', 'Druid', 'Restoration', 'healer', 'Druid Restoration (healer)'], ['dru_tank', 'Druid', 'Feral', 'tank', 'Druid Feral (tanque)'], ['dru_cat', 'Druid', 'Feral', 'dps', 'Druid Feral (DPS)'], ['dru_bal', 'Druid', 'Balance', 'dps', 'Druid Balance']
+];
+const norm = (x: string) => (x || '').toLowerCase().replace(/\s+/g, '');
+
+async function registroMenu(evId: string, est: string) {
+  const options = await Promise.all(OPC.map(async ([k, c, , , label]) => {
+    const e = await emo(c.toLowerCase());
+    const m = e.match(/<:(\w+):(\d+)>/);
+    return { label, value: k, ...(m ? { emoji: { name: m[1], id: m[2] } } : {}) };
+  }));
+  return { components: [{ type: 1, components: [{ type: 3, custom_id: `r:${evId}:${est}`, placeholder: 'Elegí tu clase y spec', options }] }] };
+}
+
+// Tiene que responder al instante (Discord no deja abrir un formulario después de esperar)
+function modalNombre(it: any) {
+  const [, evId, est] = String(it.data.custom_id).split(':');
+  const k = it.data.values?.[0];
+  const o = OPC.find((x) => x[0] === k);
+  const u = it.member?.user ?? it.user ?? {};
+  const nick = String(it.member?.nick || u.global_name || u.username || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 24);
+  return {
+    type: 9,
+    data: {
+      custom_id: `m:${evId}:${est}:${k}`,
+      title: `Tu personaje · ${o ? o[4] : ''}`.slice(0, 45),
+      components: [{ type: 1, components: [{ type: 4, custom_id: 'nombre', label: 'Nombre del personaje en el juego', style: 1, min_length: 2, max_length: 24, required: true, ...(nick.length >= 2 ? { value: nick } : {}) }] }]
+    }
+  };
+}
+
+async function handleModal(it: any) {
+  const app = it.application_id, tok = it.token;
+  const follow = (content: string) => dc('POST', `/webhooks/${app}/${tok}`, { content, flags: 64 });
+  const editOrig = (data: any) => dc('PATCH', `/webhooks/${app}/${tok}/messages/@original`, data);
+  try {
+    const did = it.member?.user?.id ?? it.user?.id;
+    const [, evId, est, k] = String(it.data.custom_id).split(':');
+    const o = OPC.find((x) => x[0] === k);
+    const nombre = String(it.data.components?.[0]?.components?.[0]?.value ?? '').trim().replace(/\s+/g, ' ');
+    if (!o || nombre.length < 2) return follow('Faltan datos, probá de nuevo.');
+    const { data: ev } = await sb.from('eventos').select('*').eq('id', evId).maybeSingle();
+    if (!ev) return follow('Este evento ya no existe.');
+    if (ev.cerrado) return follow('🔒 Las inscripciones de este evento están cerradas.');
+    const [, clase, spec, rol] = o;
+    const { data: uid } = await sb.rpc('usuario_por_discord', { did });
+    let pjId: string;
+    if (uid) {
+      const { count } = await sb.from('personajes').select('id', { count: 'exact', head: true }).eq('dueno', uid);
+      const { data: n, error } = await sb.from('personajes').insert({ dueno: uid, nombre, clase, spec, rol, principal: !count }).select('id').single();
+      if (error) return follow('No pude crear el personaje: ' + error.message);
+      pjId = n.id;
+    } else {
+      // ¿Ya hay un personaje sin cuenta con ese nombre (por ejemplo, de las listas de BiS)?
+      const { data: libres } = await sb.from('personajes').select('id, nombre, discord_id').is('dueno', null);
+      const igual = (libres ?? []).find((p: any) => norm(p.nombre) === norm(nombre));
+      if (igual && igual.discord_id && igual.discord_id !== did) return follow(`El personaje **${igual.nombre}** ya lo anotó otra persona. Si es tuyo, avisale a un officer.`);
+      if (igual) {
+        await sb.from('personajes').update({ discord_id: did, clase, spec, rol, principal: true }).eq('id', igual.id);
+        pjId = igual.id;
+      } else {
+        const { data: n, error } = await sb.from('personajes').insert({ dueno: null, discord_id: did, nombre, clase, spec, rol, principal: true }).select('id').single();
+        if (error) return follow('No pude crear el personaje: ' + error.message);
+        pjId = n.id;
+      }
+      const { data: otros } = await sb.from('personajes').select('id').is('dueno', null).eq('discord_id', did).neq('id', pjId);
+      if (otros?.length) await sb.from('inscripciones').delete().eq('evento_id', evId).in('personaje_id', otros.map((x: any) => x.id));
+    }
+    const { error } = await sb.from('inscripciones').upsert({ evento_id: evId, personaje_id: pjId, estado: est, rol, actualizado: new Date().toISOString() });
+    if (error) return follow('No pude anotarte: ' + error.message);
+    await editOrig({
+      content: `${EST[est]} con **${nombre}** (${o[4]}) en ${ev.titulo}.` + (uid ? '' : `\nCuando entres a ${WEB} con este Discord, el personaje pasa a tu cuenta y vas a poder armar tu lista de BiS.`),
+      components: []
+    });
+  } catch (e) {
+    console.error(e);
+    await follow('Algo falló al anotarte. Probá de nuevo o anotate en la web.').catch(() => {});
+  }
+}
+
 // ---- botones ----
 async function handle(it: any) {
   const app = it.application_id, tok = it.token;
@@ -186,18 +273,23 @@ async function handle(it: any) {
     if (!ev) return follow('Este evento ya no existe.');
     if (ev.cerrado) return follow('🔒 Las inscripciones de este evento están cerradas.');
     const { data: uid } = await sb.rpc('usuario_por_discord', { did });
-    if (!uid) return follow(`Todavía no entraste a la web. Entrá una vez con tu Discord en ${WEB} , cargá tu personaje y después tocá el botón de nuevo.`);
-    const { data: perfil } = await sb.from('perfiles').select('rango').eq('id', uid).single();
-    if (!['raider', 'officer', 'admin'].includes(perfil?.rango)) return follow('Tu cuenta todavía no está habilitada para anotarse. Hablá con un officer.');
-    const { data: pjs } = await sb.from('personajes').select('id, nombre, clase, spec, rol, principal').eq('dueno', uid).order('principal', { ascending: false });
-    if (!pjs?.length) return follow(`Cargá tu personaje en ${WEB} y después tocá el botón de nuevo.`);
+    if (uid) {
+      const { data: perfil } = await sb.from('perfiles').select('rango').eq('id', uid).single();
+      if (!['raider', 'officer', 'admin'].includes(perfil?.rango)) return follow('Tu cuenta todavía no está habilitada para anotarse. Hablá con un officer.');
+    }
+    const q = sb.from('personajes').select('id, nombre, clase, spec, rol, principal');
+    const { data: pjs } = await (uid ? q.eq('dueno', uid) : q.is('dueno', null).eq('discord_id', did)).order('principal', { ascending: false });
+    if (!pjs?.length) {
+      if (k === 'c') return follow('Todavía no tenés personaje. Tocá **Anotado** o **Tentativo** y te pregunto cuál es.');
+      return follow('Primera vez que te anotás 👋 ¿Con qué clase y spec vas?', await registroMenu(evId, est0));
+    }
     const { data: curRows } = await sb.from('inscripciones').select('personaje_id, estado').eq('evento_id', evId).in('personaje_id', pjs.map((p: any) => p.id));
     const cur = curRows?.[0];
     const picker = (est: string, txt: string) => follow(txt, {
       components: [{ type: 1, components: [{ type: 3, custom_id: `p:${evId}:${est}`, placeholder: 'Elegí tu personaje', options: pjs.slice(0, 25).map((p: any) => ({ label: p.nombre.slice(0, 100), description: `${p.clase} ${p.spec ?? ''} · ${ROL[p.rol] ?? ''}`.slice(0, 100), value: p.id, default: cur ? cur.personaje_id === p.id : !!p.principal })) }] }]
     });
     let pjId: string | null = null, est = est0;
-    if (k === 'c') { if (pjs.length === 1) return follow('Tenés un solo personaje cargado. Los alts se suman en la web, en Mi cuenta.'); return picker(cur?.estado ?? 'anotado', '¿Con qué personaje vas?'); }
+    if (k === 'c') { if (pjs.length === 1) return follow(uid ? 'Tenés un solo personaje cargado. Los alts se suman en la web, en Mi cuenta.' : `Tenés un solo personaje. Para sumar alts entrá a ${WEB} con tu Discord.`); return picker(cur?.estado ?? 'anotado', '¿Con qué personaje vas?'); }
     if (k === 'p') pjId = it.data.values?.[0];
     if (k === 'e') {
       if (cur) pjId = cur.personaje_id;
@@ -255,6 +347,12 @@ Deno.serve(async (req) => {
   if (!ok) return new Response('invalid request signature', { status: 401 });
   const it = JSON.parse(body);
   if (it.type === 1) return json({ type: 1 });
+  if (it.type === 3 && String(it.data?.custom_id ?? '').startsWith('r:')) return json(modalNombre(it));
+  if (it.type === 5) {
+    // @ts-ignore EdgeRuntime existe en Supabase
+    EdgeRuntime.waitUntil(handleModal(it));
+    return json({ type: 6 });
+  }
   if (it.type === 3) {
     const k = String(it.data?.custom_id ?? '').split(':')[0];
     // @ts-ignore EdgeRuntime existe en Supabase

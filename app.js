@@ -115,6 +115,8 @@ async function logout() { await sb.auth.signOut(); S.user = S.perfil = null; S.m
 function refreshNavOut() { for (const k of ['eventos', 'officers']) document.querySelector('.raids button[data-raid=' + k + ']').hidden = true; $('#me').hidden = true; }
 
 async function loadMe() {
+  // Personajes que se anotaron desde Discord antes de entrar a la web
+  await sb.rpc('reclamar_por_discord').then(() => {}, () => {});
   const [{ data: perfil }, { data: mios }] = await Promise.all([
     sb.from('perfiles').select('*').eq('id', S.user.id).maybeSingle(),
     sb.from('personajes').select('*').eq('dueno', S.user.id).order('principal', { ascending: false }).order('creado')
