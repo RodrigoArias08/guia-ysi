@@ -467,7 +467,11 @@ async function renderEvento(id) {
   const key = d => d.personaje_id ? 'p:' + d.personaje_id : d.invitado && d.invitado !== 'Invitado' ? 'i:' + d.invitado.toLowerCase() : null;
   const plus = {}; for (const d of drops) if (d.tipo === 'MS' && key(d)) plus[key(d)] = (plus[key(d)] || 0) + 1;
   const pp = k => plus[k] || 0;
-  const badge = k => '<span class="tag' + (pp(k) ? ' warn' : '') + '" title="+1 de esta raid">+' + pp(k) + '</span>';
+  // En la guild no hay +1: solo se usa cuando la raid lleva pugs (invitados)
+  const conPug = inv.length > 0 || drops.some(d => d.invitado);
+  const pt = k => conPug ? ' (+' + pp(k) + ')' : '';
+  const pm = k => conPug ? ' <span class="mute">+' + pp(k) + '</span>' : '';
+  const badge = k => conPug ? '<span class="tag' + (pp(k) ? ' warn' : '') + '" title="+1 de esta raid (hay pugs)">+' + pp(k) + '</span>' : '';
   const mine = ins.filter(i => S.mios.some(p => p.id === i.personaje_id));
   const cur = mine[0]; const selPj = cur?.personaje_id || (S.mios.find(p => p.principal) || S.mios[0]).id;
   const by = (est, rol) => ins.filter(i => i.estado === est && (!rol || (i.rol || i.personajes.rol) === rol));
@@ -486,7 +490,7 @@ async function renderEvento(id) {
       + '<label>Rol en esta raid<select name="rol">' + Object.entries(ROL).map(([k, v]) => '<option value="' + k + '"' + (k === (cur?.rol || S.mios.find(p => p.id === selPj)?.rol) ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>'
       + '<label class="full">Nota (opcional)<input name="nota" maxlength="120" value="' + esc(cur?.nota || '') + '" placeholder="Llego 15 min tarde"></label>'
       + '<div class="row full">' + Object.entries(EST).map(([k, [n]]) => '<button class="btn' + (k === 'anotado' ? ' pri' : '') + '" name="est" value="' + k + '"' + (cur?.estado === k ? ' aria-pressed="true"' : '') + '>' + n + '</button>').join('') + (cur ? '<span class="mute small">Ahora: <b>' + EST[cur.estado][0] + '</b> con ' + esc(cur.personajes.nombre) + '</span>' : '') + '</div></form><div id="insmsg"></div></div>')
-    + '<h2>Anotados (' + total + ')' + (inv.length ? ' <span class="mute small">' + inv.length + ' invitado' + (inv.length > 1 ? 's' : '') + '</span>' : '') + '</h2><p class="mute small">El número al lado de cada uno es su <b>+1 de esta raid</b>: solo suma lo que gana para MS y cada raid arranca en +0.</p>'
+    + '<h2>Anotados (' + total + ')' + (inv.length ? ' <span class="mute small">' + inv.length + ' invitado' + (inv.length > 1 ? 's' : '') + '</span>' : '') + '</h2><p class="mute small">' + (conPug ? 'Hay pugs: se usa <b>+1</b>. El número al lado de cada uno es su +1 de esta raid; solo suma lo que gana para MS y arranca en +0.' : 'Raid de guild: sin +1. El loot va <b>MS → OS (si lo usa en algún boss) → DE para el banco</b>.') + '</p>'
     + '<div class="roster">' + ['tank', 'healer', 'dps'].map(r => '<div class="pnl"><h3>' + ROL[r] + ' · ' + (by('anotado', r).length + invR(r).length) + '</h3><ul>' + by('anotado', r).map(li).join('') + invR(r).map(ili).join('') + '</ul></div>').join('') + '</div>'
     + (isAdmin() ? '<div class="pnl"><h3>Agregar invitado</h3><form id="invf" class="frm"><label>Nombre<input name="nombre" required maxlength="24" autocomplete="off"></label><label>Clase<select name="clase">' + Object.keys(SPECS).map(c => '<option>' + c + '</option>').join('') + '</select></label><label>Rol<select name="rol">' + Object.entries(ROL).map(([k, v]) => '<option value="' + k + '"' + (k === 'dps' ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label><label>Nota<input name="nota" maxlength="80" placeholder="Pug de otra guild"></label><div class="row full"><button class="btn pri">Agregar invitado</button></div></form><div id="invmsg"></div></div>' : '')
     + (by('tentativo').length ? '<h3>Tentativos</h3><div class="roster"><ul>' + by('tentativo').map(li).join('') + '</ul></div>' : '')
@@ -498,7 +502,7 @@ async function renderEvento(id) {
       + '<label>Se lo llevó<select name="pj"></select><input name="invn" maxlength="24" placeholder="Nombre del invitado" hidden></label>'
       + '<label>Tipo<select name="tipo"><option>MS</option><option>OS</option><option value="libre">Libre</option><option>DE</option><option value="banco">Banco</option></select></label>'
       + '<div id="bisbox" class="full small"></div>'
-      + '<div class="row full"><button class="btn pri">Agregar drop</button>' + (cat ? '<span class="mute small">★ = alguien de la guild lo tiene en su BiS · (+N) = su +1 en esta raid</span>' : '') + '</div></form><div id="dropmsg"></div></div>' : '')
+      + '<div class="row full"><button class="btn pri">Agregar drop</button>' + (cat ? '<span class="mute small">★ = alguien de la guild lo tiene en su BiS' + (conPug ? ' · (+N) = su +1 en esta raid' : '') + '</span>' : '') + '</div></form><div id="dropmsg"></div></div>' : '')
     + (drops.length ? order.filter(b => drops.some(d => d.boss === b)).map(b => '<div class="pnl"><h3>' + esc(b) + '</h3>' + drops.filter(d => d.boss === b).map(d => '<div class="drop"><span>' + (d.personaje_id && bisOf(BISALL, d.item).has(d.personaje_id) ? '<span class="star" title="Lo tenía en su BiS: queda marcado como conseguido">★</span> ' : '') + esc(d.item) + '</span><span>' + who(d) + '</span><span class="tag">' + esc(d.tipo) + '</span>' + (isOfficer() ? '<button class="btn sm dan" data-dropdel="' + d.id + '" aria-label="Borrar drop">×</button>' : '<span></span>') + '</div>').join('') + '</div>').join('') : '<div class="empty">Todavía no se cargó loot para este evento.</div>');
 
   $('#evback').onclick = () => { S.evId = null; YSIS.hash('eventos'); renderEventos(); window.scrollTo(0, 0); };
@@ -520,15 +524,15 @@ async function renderEvento(id) {
       const item = curItem();
       const bs = [...bisOf(BIS, item)].map(pid => pjById[pid]).filter(Boolean).sort((a, b) => pp('p:' + a.id) - pp('p:' + b.id));
       const keep = f.pj.value;
-      const opt = p => '<option value="p:' + p.id + '">' + esc(p.nombre) + ' (+' + pp('p:' + p.id) + ')</option>';
+      const opt = p => '<option value="p:' + p.id + '">' + esc(p.nombre) + pt('p:' + p.id) + '</option>';
       const anotPjs = anot.map(i => pjById[i.personaje_id] || i.personajes);
       f.pj.innerHTML = '<option value="">Nadie (DE / banco)</option>' + (bs.length ? '<optgroup label="★ Lo tienen en BiS">' + bs.map(opt).join('') + '</optgroup>' : '')
         + '<optgroup label="Anotados">' + anotPjs.map(opt).join('') + '</optgroup>'
-        + '<optgroup label="Invitados">' + inv.map(g => '<option value="i:' + esc(g.nombre) + '">' + esc(g.nombre) + ' (+' + pp('i:' + g.nombre.toLowerCase()) + ')</option>').join('') + '<option value="__invanon">Invitado (sin nombre)</option><option value="__inv">Invitado (escribir nombre)…</option></optgroup>'
+        + '<optgroup label="Invitados">' + inv.map(g => '<option value="i:' + esc(g.nombre) + '">' + esc(g.nombre) + pt('i:' + g.nombre.toLowerCase()) + '</option>').join('') + '<option value="__invanon">Invitado (sin nombre)</option><option value="__inv">Invitado (escribir nombre)…</option></optgroup>'
         + '<optgroup label="Todos">' + pjs.filter(p => !anotPjs.some(a => a.id === p.id)).map(opt).join('') + '</optgroup>';
       if (keep && [...f.pj.options].some(o => o.value === keep)) f.pj.value = keep; else if (bs.length) f.pj.value = 'p:' + bs[0].id;
       f.invn.hidden = f.pj.value !== '__inv'; f.invn.required = f.pj.value === '__inv';
-      $('#bisbox').innerHTML = item ? (bs.length ? '<span class="star">★</span> En BiS de: ' + bs.map(p => pjh(p) + ' <span class="mute">+' + pp('p:' + p.id) + '</span>').join(' · ') + (bs.some(p => anot.some(i => i.personaje_id === p.id)) ? '' : ' <span class="mute">(ninguno anotado en este evento)</span>') : '<span class="mute">Nadie lo tiene en su BiS.</span>') : '';
+      $('#bisbox').innerHTML = item ? (bs.length ? '<span class="star">★</span> En BiS de: ' + bs.map(p => pjh(p) + pm('p:' + p.id)).join(' · ') + (bs.some(p => anot.some(i => i.personaje_id === p.id)) ? '' : ' <span class="mute">(ninguno anotado en este evento)</span>') : '<span class="mute">Nadie lo tiene en su BiS.</span>') : '';
     };
     f.pj.onchange = () => { const o = f.pj.value === '__inv'; f.invn.hidden = !o; f.invn.required = o; if (o) f.invn.focus(); };
     const ipk = f.querySelector('.ipk'), ibtn = f.querySelector('.ipk-btn'), ipop = f.querySelector('.ipk-pop'), iq = f.querySelector('.ipk-q'), ilist = f.querySelector('.ipk-list');
@@ -542,7 +546,7 @@ async function renderEvento(id) {
       const w = whoHas(i[0]);
       ibtn.innerHTML = '<span class="ipk-n">' + esc(i[0]) + '</span>' + (w.length ? '<span class="ipk-bis">★ BiS</span>' : '') + '<span class="ipk-car">▾</span>';
     };
-    const row = (i, k) => { const w = whoHas(i[0]); return '<button type="button" role="option" class="ipk-o' + (w.length ? ' bis' : '') + (f.itemsel.value === i[0] ? ' on' : '') + '" data-v="' + esc(i[0]) + '"><span class="ipk-l"><b>' + esc(i[0]) + '</b><small>' + esc([i[1], i[2]].filter(Boolean).join(' · ')) + '</small></span>' + (w.length ? '<span class="ipk-who"><span class="ipk-bis">★ BiS</span> ' + w.map(p => clsU(p) + ' <span class="mute">+' + pp('p:' + p.id) + '</span>').join(', ') + '</span>' : '') + '</button>'; };
+    const row = (i, k) => { const w = whoHas(i[0]); return '<button type="button" role="option" class="ipk-o' + (w.length ? ' bis' : '') + (f.itemsel.value === i[0] ? ' on' : '') + '" data-v="' + esc(i[0]) + '"><span class="ipk-l"><b>' + esc(i[0]) + '</b><small>' + esc([i[1], i[2]].filter(Boolean).join(' · ')) + '</small></span>' + (w.length ? '<span class="ipk-who"><span class="ipk-bis">★ BiS</span> ' + w.map(p => clsU(p) + pm('p:' + p.id)).join(', ') + '</span>' : '') + '</button>'; };
     const drawList = () => {
       const q = iq.value.trim().toLowerCase();
       const its = curItems.filter(i => !q || (i[0] + ' ' + i[1] + ' ' + i[2]).toLowerCase().includes(q));
@@ -613,7 +617,7 @@ async function renderHist() {
   const pm = Object.fromEntries(pjs.map(p => [p.id, p]));
   const top = (plus || []).filter(p => pm[p.personaje_id]).sort((a, b) => b.ms - a.ms || b.total - a.total);
   el.innerHTML = '<div class="pnl"><div class="frm"><label>Jugador<input id="hq" placeholder="Nombre"></label><label>Raid<select id="hr"><option value="">Todas</option>' + Object.entries(RAIDS).map(([k, r]) => '<option value="' + k + '">' + r.n + '</option>').join('') + '</select></label><label>Core<select id="hc"><option value="">Todos</option>' + S.cores.map(c => '<option value="' + c.id + '">' + esc(c.nombre) + '</option>').join('') + '</select></label><label>Boss o item<input id="hb" placeholder="Buscar"></label></div></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Evento</th><th>Boss</th><th>Item</th><th>Jugador</th><th>Tipo</th></tr></thead><tbody id="hbody"></tbody></table></div>'
-    + '<h2>Items ganados por jugador (todas las raids)</h2><p class="mute small">El +1 de cada raid arranca en +0; esto es el total histórico.</p><div class="tw"><table><thead><tr><th>Jugador</th><th>MS</th><th>Total</th><th>Último</th></tr></thead><tbody>' + top.map(p => '<tr><td>' + pjh(pm[p.personaje_id]) + '</td><td><b>' + p.ms + '</b></td><td>' + p.total + '</td><td>' + fdts(p.ultimo) + '</td></tr>').join('') + '</tbody></table></div>';
+    + '<h2>Items ganados por jugador (todas las raids)</h2><p class="mute small">Total histórico de ítems ganados. El +1 solo se usa en raids con pugs.</p><div class="tw"><table><thead><tr><th>Jugador</th><th>MS</th><th>Total</th><th>Último</th></tr></thead><tbody>' + top.map(p => '<tr><td>' + pjh(pm[p.personaje_id]) + '</td><td><b>' + p.ms + '</b></td><td>' + p.total + '</td><td>' + fdts(p.ultimo) + '</td></tr>').join('') + '</tbody></table></div>';
   const draw = () => {
     const q = $('#hq').value.toLowerCase(), r = $('#hr').value, c = $('#hc').value, b = $('#hb').value.toLowerCase();
     const rows = data.filter(d => (!q || (d.personajes?.nombre || d.invitado || '').toLowerCase().includes(q)) && (!r || d.eventos?.raid === r) && (!c || d.eventos?.core_id === c) && (!b || (d.boss + ' ' + d.item).toLowerCase().includes(b)));
