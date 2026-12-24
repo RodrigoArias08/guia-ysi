@@ -121,29 +121,57 @@ async function setupEmojis() {
   return map;
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function sync(evId: string, del: any) {
-  const { data: ev } = await sb.from('eventos').select('*').eq('id', evId).maybeSingle();
-  if (!ev) {
-    if (del?.msg && del?.ch) await dc('DELETE', del.ch === del.msg ? `/channels/${del.ch}` : `/channels/${del.ch}/messages/${del.msg}`).catch(() => {});
+  for (let intento = 0; intento < 8; intento++) {
+    const { data: ev } = await sb.from('eventos').select('*').eq('id', evId).maybeSingle();
+    if (!ev) {
+      if (del?.msg && del?.ch && del.msg !== 'pending') await dc('DELETE', del.ch === del.msg ? `/channels/${del.ch}` : `/channels/${del.ch}/messages/${del.msg}`).catch(() => {});
+      return;
+    }
+    if (ev.discord_message_id === 'pending') { await sleep(1500); continue; } // otro aviso lo está publicando
+    if (ev.discord_message_id && ev.discord_channel_id) {
+      try { await dc('PATCH', `/channels/${ev.discord_channel_id}/messages/${ev.discord_message_id}`, await buildMessage(ev)); return; }
+      catch (e) { if (!String(e).startsWith('404')) throw e; await sb.from('eventos').update({ discord_message_id: null, discord_channel_id: null }).eq('id', ev.id); continue; }
+    }
+    const channel = await cfg('channel_id');
+    if (!channel) return;
+    if (new Date(ev.inicio).getTime() < Date.now() - 12 * 3600e3) return; // no publicar eventos viejos
+    // Reservar la publicación: solo un aviso a la vez puede crear el mensaje
+    const { data: claim } = await sb.from('eventos').update({ discord_message_id: 'pending' }).eq('id', ev.id).is('discord_message_id', null).select('id');
+    if (!claim?.length) { await sleep(1500); continue; }
+    try {
+      let msgId: string, chId: string;
+      if ((await cfg('channel_kind')) === 'forum') {
+        const fecha = new Date(ev.inicio).toLocaleDateString('es-UY', { timeZone: 'America/Montevideo', weekday: 'short', day: 'numeric', month: 'numeric' });
+        const th = await dc('POST', `/channels/${channel}/threads`, { name: `${ev.titulo} · ${fecha}`.slice(0, 100), message: await buildMessage(ev) });
+        msgId = th.id; chId = th.id;
+      } else {
+        const m = await dc('POST', `/channels/${channel}/messages`, await buildMessage(ev));
+        msgId = m.id; chId = channel;
+      }
+      await sb.from('eventos').update({ discord_message_id: msgId, discord_channel_id: chId }).eq('id', ev.id);
+      // Repintar por si entraron anotados mientras se publicaba
+      const { data: ev2 } = await sb.from('eventos').select('*').eq('id', ev.id).maybeSingle();
+      if (ev2) await dc('PATCH', `/channels/${chId}/messages/${msgId}`, await buildMessage(ev2)).catch(() => {});
+    } catch (e) {
+      await sb.from('eventos').update({ discord_message_id: null }).eq('id', ev.id).eq('discord_message_id', 'pending');
+      throw e;
+    }
     return;
   }
-  const msg = await buildMessage(ev);
-  if (ev.discord_message_id && ev.discord_channel_id) {
-    try { await dc('PATCH', `/channels/${ev.discord_channel_id}/messages/${ev.discord_message_id}`, msg); return; }
-    catch (e) { if (!String(e).startsWith('404')) throw e; }
-  }
+}
+
+async function purge() {
   const channel = await cfg('channel_id');
-  if (!channel) return;
-  if (new Date(ev.inicio).getTime() < Date.now() - 12 * 3600e3) return; // no publicar eventos viejos
-  if ((await cfg('channel_kind')) === 'forum') {
-    // Canal foro: cada evento es un post; el mensaje inicial tiene el mismo id que el hilo
-    const fecha = new Date(ev.inicio).toLocaleDateString('es-UY', { timeZone: 'America/Montevideo', weekday: 'short', day: 'numeric', month: 'numeric' });
-    const th = await dc('POST', `/channels/${channel}/threads`, { name: `${ev.titulo} · ${fecha}`.slice(0, 100), message: msg });
-    await sb.from('eventos').update({ discord_message_id: th.id, discord_channel_id: th.id }).eq('id', ev.id);
-    return;
-  }
-  const m = await dc('POST', `/channels/${channel}/messages`, msg);
-  await sb.from('eventos').update({ discord_message_id: m.id, discord_channel_id: channel }).eq('id', ev.id);
+  if (!channel) return 0;
+  const me = await dc('GET', '/users/@me');
+  const msgs = await dc('GET', `/channels/${channel}/messages?limit=100`);
+  const { data: evs } = await sb.from('eventos').select('discord_message_id').not('discord_message_id', 'is', null);
+  const ok = new Set((evs ?? []).map((e: any) => e.discord_message_id));
+  let n = 0;
+  for (const m of msgs) if (m.author?.id === me.id && !ok.has(m.id)) { await dc('DELETE', `/channels/${channel}/messages/${m.id}`).catch(() => {}); n++; }
+  return n;
 }
 
 // ---- botones ----
@@ -206,6 +234,7 @@ Deno.serve(async (req) => {
     if (b.action === 'setup_emojis') {
       try { return json(await setupEmojis()); } catch (e) { return json({ ok: false, error: String(e) }, 500); }
     }
+    if (b.action === 'purge') return json({ ok: true, n: await purge() });
     if (b.action === 'refresh_all') {
       const { data } = await sb.from('eventos').select('id').not('discord_message_id', 'is', null).gte('inicio', new Date(Date.now() - 24 * 3600e3).toISOString());
       for (const e of data ?? []) await sync(e.id, null).catch(console.error);
@@ -213,7 +242,7 @@ Deno.serve(async (req) => {
     }
     if (b.action === 'post_upcoming') {
       const { data } = await sb.from('eventos').select('id').gte('inicio', new Date(Date.now() - 6 * 3600e3).toISOString()).is('discord_message_id', null);
-      for (const e of data ?? []) await sync(e.id, null);
+      for (const e of data ?? []) await sync(e.id, null).catch(console.error);
       return json({ ok: true, n: data?.length ?? 0 });
     }
     try { await sync(b.evento_id, b.del); } catch (e) { console.error(e); return json({ ok: false, error: String(e) }, 500); }
