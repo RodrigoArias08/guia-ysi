@@ -261,6 +261,29 @@ async function handleModal(it: any) {
   }
 }
 
+// ---- precios de la subasta (US PvP Alliance), datos de Umbral Market ----
+async function actualizarPrecios() {
+  const r = await fetch('https://umbralmarket.com/api/forever/v1/items?region=us&set=A&faction=alliance');
+  if (!r.ok) throw new Error('umbral ' + r.status);
+  const j = await r.json();
+  const f: string[] = j.fields;
+  const ix = (k: string) => f.indexOf(k);
+  const [iId, iName, iCls, iMin, iMkt, iMed, iQty, iChg] = ['id', 'name', 'cls', 'minp', 'mkt', 'med', 'qty', 'chg24'].map(ix);
+  const ts = new Date((j.scanned || j.ts) * 1000).toISOString();
+  const rows = (j.rows as any[]).filter((x) => x[iCls] === 0 && x[iMkt] > 0).map((x) => ({
+    item_id: x[iId], nombre: x[iName], minp: x[iMin], mkt: x[iMkt], med: x[iMed], qty: x[iQty], chg24: x[iChg], escaneado: ts
+  }));
+  // un solo registro por nombre (el de más unidades)
+  const by = new Map<string, any>();
+  for (const x of rows) { const o = by.get(x.nombre); if (!o || x.qty > o.qty) by.set(x.nombre, x); }
+  const list = [...by.values()];
+  for (let i = 0; i < list.length; i += 500) {
+    const { error } = await sb.from('precios').upsert(list.slice(i, i + 500), { onConflict: 'nombre' });
+    if (error) throw new Error(error.message);
+  }
+  return { n: list.length, escaneado: ts };
+}
+
 // ---- botones ----
 async function handle(it: any) {
   const app = it.application_id, tok = it.token;
@@ -326,6 +349,7 @@ Deno.serve(async (req) => {
     if (b.action === 'setup_emojis') {
       try { return json(await setupEmojis()); } catch (e) { return json({ ok: false, error: String(e) }, 500); }
     }
+    if (b.action === 'prices') { try { return json(await actualizarPrecios()); } catch (e) { return json({ ok: false, error: String(e) }, 500); } }
     if (b.action === 'purge') return json({ ok: true, n: await purge() });
     if (b.action === 'refresh_all') {
       const { data } = await sb.from('eventos').select('id').not('discord_message_id', 'is', null).gte('inicio', new Date(Date.now() - 24 * 3600e3).toISOString());
