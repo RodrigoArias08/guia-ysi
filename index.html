@@ -894,6 +894,7 @@ function cons(){
  if(d.weapon[0])PK.push([10,best(d.weapon[0][0])]);
  if(r==='tank'){PK.push([20,'Rumsey Rum Black Label']);PK.push([10,'Greater Stoneshield Potion'])}
  const isE=o=>tipo(o)==='elixir'&&!/Firewater/.test(o);const ELX=[];for(const x of d.long){if(!x[0].split(/ o | \/ /).some(isE))continue;const n=best(x[0],isE);if(!ELX.includes(n))ELX.push(n);if(ELX.length===4)break}
+ if(r==='melee'){const STAT=n=>/Mongoose|Agility/.test(n)?'agi':/Grizzly|Strength|Giants|Brute Force/.test(n)?'str':n;for(const n of ['Elixir of the Phalanx','Elixir of Greater Strength','Elixir of Greater Agility']){if(ELX.length>=4)break;if(ELX.some(e=>e===n||STAT(e)===STAT(n)))continue;ELX.push(n)}}
  ELX.forEach(n=>PK.push([10,n]));
  let PT=0,PM=0;const prow=([q,n])=>{const u=unit(n);if(u)PT+=u.mkt*q;else PM++;const nm=n.replace(/^Venenos: /,'Venenos (');return '<tr><td class="q">'+q+'×</td><td>'+tic(n)+(nm!==n?nm+')':n)+'</td><td class="num">'+(u?gfmt(u.mkt):'—')+'</td><td class="num"><b>'+(u?gfmt(u.mkt*q):'—')+'</b></td></tr>'};
  const PROWS=PK.map(prow).join('');
