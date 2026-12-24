@@ -26,49 +26,99 @@ async function dc(method: string, path: string, body?: unknown) {
   return t ? JSON.parse(t) : null;
 }
 
+const APP = '1584477441580077118';
+const EMOJIS = ['druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior', 'tank', 'healer', 'melee', 'ranged'];
+const RAIDC: Record<string, number> = { onyxia: 0xb8402c, hyjal: 0x3f9b54, barrow: 0x6c4fb3, otra: 0xc9a45a };
+const UNI: Record<string, string> = { tank: '\ud83d\udee1\ufe0f', healer: '\u2795', melee: '\ud83d\udde1\ufe0f', ranged: '\ud83c\udff9' };
+let EMO: Record<string, string> | null = null;
+async function emo(k: string) {
+  if (!EMO) { try { EMO = JSON.parse((await cfg('emojis')) || '{}'); } catch { EMO = {}; } }
+  const id = EMO![k];
+  return id ? `<:ysi_${k}:${id}>` : (UNI[k] ?? '\u25aa\ufe0f');
+}
+const ranged = (clase: string, spec: string | null) => {
+  const s = (spec ?? '').toLowerCase();
+  if (['Mage', 'Warlock', 'Hunter', 'Priest'].includes(clase)) return true;
+  if (clase === 'Druid') return /bal|moon|boom/.test(s);
+  if (clase === 'Shaman') return /ele/.test(s);
+  return false;
+};
+const grupo = (rol: string, clase: string, spec: string | null) => rol === 'tank' ? 'tank' : rol === 'healer' ? 'healer' : ranged(clase, spec) ? 'ranged' : 'melee';
+const cut = (lines: string[]) => { let out = ''; for (const l of lines) { if ((out + l).length > 1000) { out += '\n\u2026'; break; } out += (out ? '\n' : '') + l; } return out; };
+
 async function buildMessage(ev: any) {
-  const [{ data: ins }, { data: inv }, core] = await Promise.all([
-    sb.from('inscripciones').select('estado, rol, personajes(nombre, clase, rol)').eq('evento_id', ev.id),
-    sb.from('evento_invitados').select('nombre, clase, rol').eq('evento_id', ev.id),
-    ev.core_id ? sb.from('cores').select('nombre').eq('id', ev.core_id).maybeSingle() : Promise.resolve({ data: null })
+  const [{ data: ins }, { data: inv }, core, lider] = await Promise.all([
+    sb.from('inscripciones').select('estado, rol, creado, personajes(nombre, clase, spec, rol)').eq('evento_id', ev.id).order('creado'),
+    sb.from('evento_invitados').select('nombre, clase, rol, creado').eq('evento_id', ev.id).order('creado'),
+    ev.core_id ? sb.from('cores').select('nombre').eq('id', ev.core_id).maybeSingle() : Promise.resolve({ data: null }),
+    ev.creado_por ? Promise.all([
+      sb.from('personajes').select('nombre').eq('dueno', ev.creado_por).order('principal', { ascending: false }).limit(1),
+      sb.from('perfiles').select('discord_nombre').eq('id', ev.creado_por).maybeSingle()
+    ]).then(([a, b]) => a.data?.[0]?.nombre ?? b.data?.discord_nombre ?? null) : Promise.resolve(null)
   ]);
-  const list = (ins ?? []).filter((i: any) => i.personajes);
-  const anot = list.filter((i: any) => i.estado === 'anotado');
-  const by = (r: string) => [
-    ...anot.filter((i: any) => (i.rol || i.personajes.rol) === r).map((i: any) => `${i.personajes.nombre} · ${i.personajes.clase}`),
-    ...(inv ?? []).filter((g: any) => g.rol === r).map((g: any) => `${g.nombre}${g.clase ? ' · ' + g.clase : ''} (inv.)`)
-  ];
+  type P = { nombre: string; clase: string; spec: string | null; rol: string; estado: string; creado: string; inv?: boolean };
+  const gente: P[] = [
+    ...(ins ?? []).filter((i: any) => i.personajes).map((i: any) => ({ nombre: i.personajes.nombre, clase: i.personajes.clase, spec: i.personajes.spec, rol: i.rol || i.personajes.rol, estado: i.estado, creado: i.creado })),
+    ...(inv ?? []).map((g: any) => ({ nombre: g.nombre, clase: g.clase, spec: null, rol: g.rol, estado: 'anotado', creado: g.creado, inv: true }))
+  ].sort((x, y) => String(x.creado).localeCompare(String(y.creado)));
+  const num = new Map<P, number>();
+  gente.filter((g) => g.estado !== 'no').forEach((g, i) => num.set(g, i + 1));
+  const linea = async (g: P, n = true) => `${await emo((g.clase || '').toLowerCase())} ${n ? '`' + num.get(g) + '` ' : ''}**${g.nombre}**${g.inv ? ' *(inv.)*' : ''}`;
+  const anot = gente.filter((g) => g.estado === 'anotado');
+  const col = async (k: string, titulo: string) => {
+    const l = anot.filter((g) => grupo(g.rol, g.clase, g.spec) === k);
+    return { name: '\u200b', value: cut([`${await emo(k)} **__${titulo}__ (${l.length})**`, ...(await Promise.all(l.map((g) => linea(g))))]), inline: true };
+  };
+  const tent = gente.filter((g) => g.estado === 'tentativo');
+  const no = gente.filter((g) => g.estado === 'no');
   const t = Math.floor(new Date(ev.inicio).getTime() / 1000);
-  const fields: any[] = [['tank', '🛡️ Tanques'], ['healer', '➕ Healers'], ['dps', '⚔️ DPS']].map(([r, n]) => {
-    const l = by(r);
-    return { name: `${n} (${l.length})`, value: l.length ? l.join('\n').slice(0, 1020) : '—', inline: true };
-  });
-  const tent = list.filter((i: any) => i.estado === 'tentativo').map((i: any) => i.personajes.nombre);
-  const no = list.filter((i: any) => i.estado === 'no').map((i: any) => i.personajes.nombre);
-  if (tent.length) fields.push({ name: `❔ Tentativos (${tent.length})`, value: tent.join(', ').slice(0, 1020), inline: false });
-  if (no.length) fields.push({ name: `❌ No van (${no.length})`, value: no.join(', ').slice(0, 1020), inline: false });
-  const total = anot.length + (inv ?? []).length;
   const link = `${WEB}/#evento-${ev.id}`;
+  const fields: any[] = [
+    { name: `\ud83d\udea9 ${lider ?? 'Guild YSI'}`, value: `\ud83d\udcc5 <t:${t}:D>`, inline: true },
+    { name: `\ud83d\udc65 ${anot.length} anotados`, value: `\ud83d\udd57 <t:${t}:t>`, inline: true },
+    { name: `\ud83c\udff0 ${(core as any)?.data?.nombre ?? 'Toda la guild'}`, value: `\u23f3 <t:${t}:R>`, inline: true },
+    await col('tank', 'Tank'), await col('melee', 'Melee'), await col('ranged', 'Ranged'),
+    await col('healer', 'Healer'),
+    { name: '\u200b', value: cut([`\u2754 **__Tentativo__ (${tent.length})**`, ...(await Promise.all(tent.map((g) => linea(g))))]), inline: true },
+    { name: '\u200b', value: cut([`\u274c **__No van__ (${no.length})**`, ...(await Promise.all(no.map((g) => linea(g, false))))]), inline: true },
+    { name: '\u200b', value: `[**Ver en la web**](${link}) | [Listas de BiS](${WEB}/#bis)`, inline: false }
+  ];
   return {
     content: '',
     embeds: [{
-      title: ev.titulo, url: link, color: ev.cerrado ? 0x6b7280 : 0xc9a45a,
-      description: `**${RAIDN[ev.raid] ?? ev.raid}** · ${(core as any)?.data?.nombre ?? 'Toda la guild'}\n🗓️ <t:${t}:F> · <t:${t}:R>` +
-        (ev.notas ? `\n\n${String(ev.notas).slice(0, 1500)}` : '') +
-        `\n\n**${total}** anotados${ev.cerrado ? ' · 🔒 Inscripciones cerradas' : ''}`,
+      title: `${ev.titulo}`, url: link, color: ev.cerrado ? 0x6b7280 : (RAIDC[ev.raid] ?? 0xc9a45a),
+      description: `**${RAIDN[ev.raid] ?? ev.raid}**` + (ev.notas ? `\n${String(ev.notas).slice(0, 1500)}` : ''),
       fields,
-      footer: { text: 'Anotate con los botones o en la web · Guild YSI' }
+      footer: { text: ev.cerrado ? '\ud83d\udd12 Inscripciones cerradas \u00b7 Guild YSI' : 'Anotate con los botones o en la web \u00b7 Guild YSI' }
     }],
     components: [{
       type: 1, components: [
-        { type: 2, style: 3, label: 'Anotado', emoji: { name: '✅' }, custom_id: `e:${ev.id}:anotado`, disabled: !!ev.cerrado },
-        { type: 2, style: 2, label: 'Tentativo', emoji: { name: '❔' }, custom_id: `e:${ev.id}:tentativo`, disabled: !!ev.cerrado },
-        { type: 2, style: 4, label: 'No voy', emoji: { name: '❌' }, custom_id: `e:${ev.id}:no`, disabled: !!ev.cerrado },
-        { type: 2, style: 2, label: 'Cambiar personaje', emoji: { name: '🔁' }, custom_id: `c:${ev.id}:x`, disabled: !!ev.cerrado },
+        { type: 2, style: 3, label: 'Anotado', emoji: { name: '\u2705' }, custom_id: `e:${ev.id}:anotado`, disabled: !!ev.cerrado },
+        { type: 2, style: 2, label: 'Tentativo', emoji: { name: '\u2754' }, custom_id: `e:${ev.id}:tentativo`, disabled: !!ev.cerrado },
+        { type: 2, style: 4, label: 'No voy', emoji: { name: '\u274c' }, custom_id: `e:${ev.id}:no`, disabled: !!ev.cerrado },
+        { type: 2, style: 2, label: 'Cambiar personaje', emoji: { name: '\ud83d\udd01' }, custom_id: `c:${ev.id}:x`, disabled: !!ev.cerrado },
         { type: 2, style: 5, label: 'Ver en la web', url: link }
       ]
     }]
   };
+}
+
+async function setupEmojis() {
+  const cur = await dc('GET', `/applications/${APP}/emojis`);
+  const map: Record<string, string> = {};
+  for (const k of EMOJIS) {
+    const name = 'ysi_' + k;
+    const old = (cur?.items ?? []).find((e: any) => e.name === name);
+    if (old) await dc('DELETE', `/applications/${APP}/emojis/${old.id}`).catch(() => {});
+    const r = await fetch(`${WEB}/emojis/${name}.png?v=${Date.now()}`);
+    if (!r.ok) throw new Error('no encuentro ' + name);
+    const b = new Uint8Array(await r.arrayBuffer());
+    let bin = ''; for (const x of b) bin += String.fromCharCode(x);
+    const e = await dc('POST', `/applications/${APP}/emojis`, { name, image: 'data:image/png;base64,' + btoa(bin) });
+    map[k] = e.id;
+  }
+  await sb.from('config').upsert({ key: 'emojis', value: JSON.stringify(map) });
+  return map;
 }
 
 async function sync(evId: string, del: any) {
@@ -152,6 +202,14 @@ Deno.serve(async (req) => {
       const out = [];
       for (const g of gs) { const ch = await dc('GET', `/guilds/${g.id}/channels`); out.push({ guild: g.name, channels: ch.filter((c: any) => c.type !== 4).map((c: any) => ({ id: c.id, name: c.name, type: c.type })) }); }
       return json(out);
+    }
+    if (b.action === 'setup_emojis') {
+      try { return json(await setupEmojis()); } catch (e) { return json({ ok: false, error: String(e) }, 500); }
+    }
+    if (b.action === 'refresh_all') {
+      const { data } = await sb.from('eventos').select('id').not('discord_message_id', 'is', null).gte('inicio', new Date(Date.now() - 24 * 3600e3).toISOString());
+      for (const e of data ?? []) await sync(e.id, null).catch(console.error);
+      return json({ ok: true, n: data?.length ?? 0 });
     }
     if (b.action === 'post_upcoming') {
       const { data } = await sb.from('eventos').select('id').gte('inicio', new Date(Date.now() - 6 * 3600e3).toISOString()).is('discord_message_id', null);
