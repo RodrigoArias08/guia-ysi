@@ -135,3 +135,7 @@
 #raid-bis .gotb{font:inherit;font-size:12px;background:none;border:1px solid #2f3758;color:#c9cfdd;border-radius:6px;padding:3px 8px;cursor:pointer;white-space:nowrap}
 #raid-bis .gotb.on:hover{border-color:#7fe0a8;color:#7fe0a8}
 #raid-bis .gotb:not(.on):hover{border-color:#b04a3f;color:#ffb0a8}
+
+.evimg{display:block;margin:-14px -14px 6px -14px;height:96px;border-radius:8px 11px 0 0;background:center/cover no-repeat;box-shadow:inset 0 -40px 40px -20px #121829}
+.evban{margin-top:12px;height:clamp(140px,22vw,220px);border-radius:14px;border:1px solid #252e48;border-bottom:3px solid var(--c);background:center/cover no-repeat;position:relative;overflow:hidden}
+.evban span{position:absolute;left:16px;bottom:12px;font-family:Cinzel,serif;font-size:clamp(18px,2.6vw,28px);color:#f3e7c4;text-shadow:0 2px 12px #000,0 0 4px #000}

@@ -28,7 +28,7 @@ async function dc(method: string, path: string, body?: unknown) {
 
 const APP = '1584477441580077118';
 const EMOJIS = ['druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior', 'tank', 'healer', 'melee', 'ranged'];
-const RAIDC: Record<string, number> = { onyxia: 0xb8402c, hyjal: 0x3f9b54, barrow: 0x6c4fb3, otra: 0xc9a45a };
+const RAIDC: Record<string, number> = { onyxia: 0xb8402c, hyjal: 0x2fc79a, barrow: 0x8a6cf0, otra: 0xc9a45a };
 const UNI: Record<string, string> = { tank: '\ud83d\udee1\ufe0f', healer: '\u2795', melee: '\ud83d\udde1\ufe0f', ranged: '\ud83c\udff9' };
 let EMO: Record<string, string> | null = null;
 async function emo(k: string) {
@@ -89,6 +89,7 @@ async function buildMessage(ev: any) {
       title: `${ev.titulo}`, url: link, color: ev.cerrado ? 0x6b7280 : (RAIDC[ev.raid] ?? 0xc9a45a),
       description: `**${RAIDN[ev.raid] ?? ev.raid}**` + (ev.notas ? `\n${String(ev.notas).slice(0, 1500)}` : ''),
       fields,
+      ...(['hyjal', 'barrow', 'onyxia'].includes(ev.raid) ? { image: { url: `${WEB}/img/ev/${ev.raid}.jpg?v=1` } } : {}),
       footer: { text: ev.cerrado ? '\ud83d\udd12 Inscripciones cerradas \u00b7 Guild YSI' : 'Anotate con los botones o en la web \u00b7 Guild YSI' }
     }],
     components: [{

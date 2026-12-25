@@ -12,9 +12,9 @@ const EST = { anotado: ['Anotado', 'ok'], tentativo: ['Tentativo', 'warn'], no: 
 const RANGO = { pendiente: 'Pendiente', raider: 'Raider', officer: 'Officer', admin: 'Admin' };
 const B = window.YSIB || {};
 const RAIDS = {
-  onyxia: { n: "Onyxia's Lair", c: '#ff7a4a', b: ['Onyxia'] },
-  hyjal: { n: 'Hyjal Summit', c: '#7fe0a8', b: B.hyjal || [] },
-  barrow: { n: 'The Barrow Deeps', c: '#d9a35b', b: LOOT.barrow.map(x => x[0]) },
+  onyxia: { n: "Onyxia's Lair", c: '#ff7a4a', b: ['Onyxia'], img: 'img/ev/onyxia.jpg?v=1' },
+  hyjal: { n: 'Hyjal Summit', c: '#5ee8b4', b: B.hyjal || [], img: 'img/ev/hyjal.jpg?v=1' },
+  barrow: { n: 'The Barrow Deeps', c: '#a98bff', b: LOOT.barrow.map(x => x[0]), img: 'img/ev/barrow.jpg?v=1' },
   otra: { n: 'Otra actividad', c: '#8fb2ff', b: [] }
 };
 const pjh = p => p ? '<span class="pj" style="color:' + (CC[p.clase] || '#fff') + '">' + esc(p.nombre) + '</span>' : '<span class="mute">—</span>';
@@ -430,7 +430,7 @@ async function renderEventos() {
   const { data, error } = await q; if (error) return err($('#evlist'), error);
   $('#evlist').innerHTML = data.length ? '<div class="evs">' + data.map(ev => {
     const a = ev.inscripciones.filter(i => i.estado === 'anotado'), n = r => a.filter(i => i.rol === r).length;
-    return '<button class="ev" data-ev="' + ev.id + '" style="--c:' + RAIDS[ev.raid]?.c + '"><b>' + esc(ev.titulo) + '</b><span class="mute">' + (RAIDS[ev.raid]?.n || ev.raid) + ' · ' + esc(coreN(ev.core_id)) + '</span><span>' + fdt(ev.inicio) + (ev.cerrado ? ' <span class="tag">Cerrado</span>' : '') + '</span><span class="cnt"><span>' + n('tank') + ' tanques</span><span>' + n('healer') + ' healers</span><span>' + n('dps') + ' DPS</span><span class="mute">' + ev.inscripciones.filter(i => i.estado === 'tentativo').length + ' tent.</span></span></button>';
+    return '<button class="ev" data-ev="' + ev.id + '" style="--c:' + RAIDS[ev.raid]?.c + '">' + (RAIDS[ev.raid]?.img ? '<span class="evimg" style="background-image:url(' + RAIDS[ev.raid].img + ')"></span>' : '') + '<b>' + esc(ev.titulo) + '</b><span class="mute">' + (RAIDS[ev.raid]?.n || ev.raid) + ' · ' + esc(coreN(ev.core_id)) + '</span><span>' + fdt(ev.inicio) + (ev.cerrado ? ' <span class="tag">Cerrado</span>' : '') + '</span><span class="cnt"><span>' + n('tank') + ' tanques</span><span>' + n('healer') + ' healers</span><span>' + n('dps') + ' DPS</span><span class="mute">' + ev.inscripciones.filter(i => i.estado === 'tentativo').length + ' tent.</span></span></button>';
   }).join('') + '</div>' : '<div class="empty">' + (S.evTab === 'prox' ? 'No hay eventos próximos.' : 'Todavía no hay eventos pasados.') + '</div>';
 }
 function wireEvForm(ev) {
@@ -482,6 +482,7 @@ async function renderEvento(id) {
   const order = [...new Set([...R.b, ...drops.map(d => d.boss)])];
   const who = d => d.personaje_id ? pjh(d.personajes) : d.invitado ? pjh({ nombre: d.invitado, clase: inv.find(g => g.nombre.toLowerCase() === d.invitado.toLowerCase())?.clase }) + ' <span class="mute small">(inv.)</span>' : '<span class="mute">—</span>';
   w.innerHTML = '<button class="btn sm" id="evback">← Eventos</button>'
+    + (R.img ? '<div class="evban" style="--c:' + R.c + ';background-image:url(' + R.img + ')"><span>' + R.n + '</span></div>' : '')
     + '<div class="row sp" style="margin-top:12px"><div><h1>' + esc(ev.titulo) + '</h1><p class="mute">' + R.n + ' · ' + esc(coreN(ev.core_id)) + ' · ' + fdt(ev.inicio) + (ev.cerrado ? ' · <span class="tag">Cerrado</span>' : '') + '</p></div>'
     + (isOfficer() ? '<div class="row"><button class="btn" id="eved">Editar</button><button class="btn" id="evclose">' + (ev.cerrado ? 'Reabrir' : 'Cerrar inscripciones') + '</button><button class="btn dan" id="evdel">Borrar</button></div>' : '') + '</div>'
     + (ev.notas ? '<div class="pnl" style="white-space:pre-wrap">' + esc(ev.notas) + '</div>' : '') + '<div id="evformw"></div>'
